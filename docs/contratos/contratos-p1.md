@@ -1,0 +1,335 @@
+# Contratos congelados — Fase P1
+
+Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquier cambio de forma, nombre de campo, código de estado o semántica requiere una decisión explícita y una nueva versión de este archivo.
+
+## Convenciones comunes
+
+- Transporte HTTP/JSON en UTF-8. `Content-Type: application/json`.
+- Fechas y horas en ISO-8601 (`2026-11-21T15:30:00-05:00`).
+- Montos en `decimal(12,2)` con dos decimales y redondeo `HALF_UP`.
+- Autenticación de borde: `Authorization: Bearer <JWT>`.
+- Errores de negocio y de seguridad con el mismo cuerpo:
+
+```json
+{
+  "status": 409,
+  "error": "Conflict",
+  "message": "Conflicto de datos: la operacion viola una restriccion",
+  "timestamp": "2026-11-21T15:30:00"
+}
+```
+
+- Códigos usados: `400` petición inválida, `401` no autenticado, `403` rol insuficiente, `404` no encontrado, `409` conflicto de estado o integridad, `422` regla de negocio incumplida cuando no sea conflicto, `500` fallo no controlado.
+- Nunca se devuelve el detalle técnico de una excepción, un token, un PAN ni un CVV.
+
+## JWT
+
+Claims emitidos por `techretail-autenticacion`:
+
+```json
+{
+  "sub": "maria.fernandez@email.com",
+  "rol": "CLIENTE",
+  "idUsuario": 8,
+  "idCliente": 42,
+  "iss": "techretail-auth",
+  "iat": 1763750000,
+  "exp": 1763753600
+}
+```
+
+- `rol` ∈ `ADMIN | EMPLEADO | CLIENTE`.
+- `idCliente` es opcional hasta P2; cuando exista, identifica al cliente de negocio.
+- Todos los servicios validan firma HS256, `iss`, `exp` y rol. Un token inválido en una ruta pública también devuelve `401` (fail-closed).
+
+## Cabecera interna
+
+Las rutas `/internal/**` no se enrutan desde el gateway y exigen:
+
+```http
+X-Service-Key: <INTERNAL_SERVICE_KEY>
+```
+
+- Sin la cabecera o con un valor distinto: `401`.
+- El valor por defecto de desarrollo es `techretail-internal-dev-key`; en producción se inyecta por variable de entorno.
+- El JWT de un CLIENTE no se reutiliza para llamadas internas.
+
+## Cliente
+
+### `POST /api/clientes` — ADMIN, EMPLEADO
+
+```json
+{
+  "nombre": "Maria",
+  "apellido": "Fernandez",
+  "email": "maria.fernandez@email.com",
+  "telefono": "+51987654321",
+  "direccion": "Av. Siempre Viva 742, Lima"
+}
+```
+
+Respuesta `201`:
+
+```json
+{
+  "id": 42,
+  "nombre": "Maria",
+  "apellido": "Fernandez",
+  "email": "maria.fernandez@email.com",
+  "telefono": "+51987654321",
+  "direccion": "Av. Siempre Viva 742, Lima",
+  "fechaRegistro": "2026-11-21T15:30:00"
+}
+```
+
+- `email` único; duplicado → `409`.
+- `GET /api/clientes/{id}`: ADMIN/EMPLEADO o el propio CLIENTE.
+- `GET /api/clientes`: ADMIN/EMPLEADO.
+
+## Pedido
+
+### `POST /api/pedidos` — autenticado
+
+```json
+{
+  "items": [
+    { "idProducto": 10, "cantidad": 2 },
+    { "idProducto": 15, "cantidad": 1 }
+  ],
+  "metodoPago": "TARJETA"
+}
+```
+
+- Para CLIENTE, `idCliente` se obtiene del JWT. Para ADMIN/EMPLEADO se puede enviar `idCliente` explícito.
+- El servidor consulta Producto y calcula los importes. El cliente no envía precios, subtotales ni totales.
+- Los precios de Producto incluyen IGV. Cálculo:
+  - `total = Σ(precioUnitario × cantidad)`
+  - `baseImponible = total / 1.18` (2 decimales, HALF_UP)
+  - `igv = total − baseImponible`
+- Respuesta `201`:
+
+```json
+{
+  "id": 1001,
+  "idCliente": 42,
+  "estado": "PENDIENTE",
+  "items": [
+    {
+      "idProducto": 10,
+      "nombre": "Laptop Pro",
+      "cantidad": 2,
+      "precioUnitario": 3500.00,
+      "subtotal": 7000.00
+    }
+  ],
+  "baseImponible": 5932.20,
+  "igv": 1067.80,
+  "total": 7000.00,
+  "fechaCreacion": "2026-11-21T15:30:00"
+}
+```
+
+- Estados: `PENDIENTE`, `CONFIRMADO`, `PAGADO`, `FACTURADO`, `CANCELADO`, `ERROR`.
+- `GET /api/pedidos/{id}`: dueño o ADMIN/EMPLEADO.
+- `GET /api/pedidos`: CLIENTE ve solo los suyos; ADMIN/EMPLEADO ven todos.
+- `POST /api/pedidos/{id}/cancelar`: dueño o ADMIN; solo desde `PENDIENTE` o `CONFIRMADO`; si no, `409`.
+- `Idempotency-Key` es opcional; si se repite, devuelve el mismo pedido.
+
+## Pago
+
+### `POST /api/pagos` — ADMIN, CLIENTE
+
+```json
+{
+  "idPedido": 1001,
+  "monto": 7000.00,
+  "metodo": "TARJETA",
+  "numeroTarjeta": "4111111111110000",
+  "titular": "MARIA FERNANDEZ",
+  "vencimiento": "12/29",
+  "cvv": "123"
+}
+```
+
+Respuesta `201`:
+
+```json
+{
+  "id": 501,
+  "idPedido": 1001,
+  "estado": "APROBADO",
+  "monto": 7000.00,
+  "referencia": "PAGO-501",
+  "ultimos4": "0000",
+  "fechaPago": "2026-11-21T15:31:00"
+}
+```
+
+- Regla determinística del simulador: tarjeta terminada en `0000` → `APROBADO`; terminada en `0001` → `RECHAZADO`; cualquier otra → `APROBADO`.
+- `numeroTarjeta`, `cvv` y `titular` nunca se persisten ni se devuelven. Solo se guarda `ultimos4`.
+- `GET /api/pagos/{id}`: dueño o ADMIN.
+- Un pago `RECHAZADO` deja el pedido en `PENDIENTE` y publica `pago.rechazado`.
+
+## Inventario
+
+### `GET /api/inventario/{idProducto}` — ADMIN, EMPLEADO
+
+```json
+{
+  "idProducto": 10,
+  "stock": 25,
+  "stockReservado": 3,
+  "stockDisponible": 22,
+  "stockMinimo": 5
+}
+```
+
+### `PUT /api/inventario/{idProducto}` — ADMIN, EMPLEADO
+
+```json
+{ "stock": 30, "stockMinimo": 5 }
+```
+
+### `POST /internal/inventario/reservas` — servicio
+
+```json
+{
+  "idPedido": 1001,
+  "items": [
+    { "idProducto": 10, "cantidad": 2 },
+    { "idProducto": 15, "cantidad": 1 }
+  ]
+}
+```
+
+Respuesta `201`:
+
+```json
+{
+  "idReserva": 9001,
+  "idPedido": 1001,
+  "estado": "RESERVADO",
+  "items": [
+    { "idProducto": 10, "cantidad": 2 },
+    { "idProducto": 15, "cantidad": 1 }
+  ],
+  "fechaReserva": "2026-11-21T15:30:10"
+}
+```
+
+- Stock insuficiente → `409` con `message` que enumera los productos sin stock.
+- `POST /internal/inventario/reservas/{id}/confirmar` → `200`, estado `CONFIRMADO`.
+- `POST /internal/inventario/reservas/{id}/liberar` → `200`, estado `LIBERADO`.
+- Confirmar dos veces es idempotente.
+
+## Eventos RabbitMQ
+
+- Exchange: `techretail.eventos` (topic, durable).
+- Envelope:
+
+```json
+{
+  "eventoId": "evt-20261121-0001",
+  "tipo": "pedido.creado",
+  "ocurridoEn": "2026-11-21T15:30:00-05:00",
+  "idPedido": 1001,
+  "idCliente": 42,
+  "datos": {
+    "total": 7000.00,
+    "estado": "PENDIENTE"
+  }
+}
+```
+
+- Routing keys:
+  - `pedido.creado`, `pedido.confirmado`, `pedido.cancelado`
+  - `pago.aprobado`, `pago.rechazado`
+  - `inventario.reservado`, `inventario.confirmado`, `inventario.liberado`
+  - `factura.emitida`
+- Colas durables:
+  - `techretail.notificacion`: bindings `pedido.*`, `pago.*`, `inventario.*`, `factura.*`.
+  - `techretail.pedido`: bindings `pago.*`, `inventario.*`, `factura.*`.
+- Reintentos acotados; después de agotarlos, mensaje a `techretail.eventos.dlq`.
+
+## Facturación SOAP
+
+- WSDL directo: `http://localhost:8087/ws/facturacion?wsdl`.
+- WSDL por gateway: `http://localhost:8090/ws/facturacion?wsdl`.
+- Namespace: `http://techretail.com/facturacion`.
+
+### `FacturaRequest`
+
+```xml
+<fac:FacturaRequest>
+  <fac:ruc>20123456789</fac:ruc>
+  <fac:monto>7000.00</fac:monto>
+  <fac:descripcion>Pedido 1001</fac:descripcion>
+  <fac:idPedido>1001</fac:idPedido>
+</fac:FacturaRequest>
+```
+
+- `idPedido` es opcional (`minOccurs="0"`), tipo `xs:long`.
+- `ruc`: 11 dígitos; `monto`: decimal positivo; `descripcion`: texto no vacío.
+
+### `FacturaResponse`
+
+```xml
+<fac:FacturaResponse>
+  <fac:numeroFactura>F001-00000123</fac:numeroFactura>
+  <fac:estado>EMITIDA</fac:estado>
+  <fac:fechaEmision>2026-11-21</fac:fechaEmision>
+</fac:FacturaResponse>
+```
+
+- `estado` ∈ `EMITIDA | RECHAZADA`.
+- El mock es determinístico: RUC terminado en `0` → `EMITIDA`; terminado en `1` → `RECHAZADA`; cualquier otro → `EMITIDA`.
+
+## Registro de servicios (UDDI-like)
+
+### `GET /api/registro/servicios` — público
+
+```json
+[
+  {
+    "id": 1,
+    "nombre": "techretail-producto",
+    "url": "http://techretail-producto:8082",
+    "descripcion": "Catalogo de productos",
+    "version": "1.0",
+    "estado": "ACTIVO"
+  }
+]
+```
+
+### `POST /api/registro/servicios` — ADMIN
+
+```json
+{
+  "nombre": "techretail-pedido",
+  "url": "http://techretail-pedido:8083",
+  "descripcion": "Orquestador de pedidos",
+  "version": "1.0"
+}
+```
+
+- `nombre` único; duplicado → `409`.
+- `estado` ∈ `ACTIVO | INACTIVO`.
+
+## Matriz de seguridad
+
+| Ruta | Público | CLIENTE | EMPLEADO | ADMIN |
+| --- | --- | --- | --- | --- |
+| `POST /api/auth/**` | sí | — | — | — |
+| `GET /api/productos/**` | sí | sí | sí | sí |
+| `POST/PUT /api/productos/**` | no | no | no | sí |
+| `/api/clientes/**` | no | propio | sí | sí |
+| `/api/pedidos/**` | no | propio | sí | sí |
+| `/api/pagos/**` | no | propio | no | sí |
+| `/api/inventario/**` | no | no | sí | sí |
+| `/api/notificaciones/**` | no | propio | sí | sí |
+| `/ws/facturacion/**` | no | no | sí | sí |
+| `/api/monitoreo/**`, `/api/auditoria/**` | no | no | sí | sí |
+| `/api/usuarios/**` | no | no | no | sí |
+| `/api/registro/servicios` GET | sí | sí | sí | sí |
+| `/api/registro/servicios` POST | no | no | no | sí |
+| `/internal/**` | no | no | no | no (solo `X-Service-Key`) |
