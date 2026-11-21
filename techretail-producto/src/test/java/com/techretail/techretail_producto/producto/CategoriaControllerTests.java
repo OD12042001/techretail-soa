@@ -93,6 +93,20 @@ class CategoriaControllerTests {
     }
 
     @Test
+    void crearCategoriaConCaracterNuloDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/productos/categorias")
+                .header(HttpHeaders.AUTHORIZATION, token("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre":"Audio\\u0000X","descripcion":"sin control"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(categorias()).isZero();
+    }
+
+    @Test
     void crearCategoriaConNombreVacioDevuelve400() throws Exception {
         mockMvc.perform(post("/api/productos/categorias")
                 .header(HttpHeaders.AUTHORIZATION, token("ADMIN"))

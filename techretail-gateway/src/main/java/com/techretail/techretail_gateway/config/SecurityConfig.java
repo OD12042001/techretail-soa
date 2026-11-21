@@ -16,6 +16,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 
 /**
  * Politica de seguridad del BUS (punto unico de entrada).
@@ -41,7 +42,9 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .headers(cabeceras -> cabeceras.frameOptions(marco -> marco.deny()))
+                .headers(cabeceras -> cabeceras
+                        .frameOptions(marco -> marco.deny())
+                        .crossOriginResourcePolicy(corp -> corp.policy(CrossOriginResourcePolicy.SAME_ORIGIN)))
                 .authorizeHttpRequests(autorizacion -> autorizacion
                         // El error dispatch interno (sendError -> /error) no atraviesa el
                         // filtro JWT; sin esta excepcion un 400/404 real se respondia como 401.

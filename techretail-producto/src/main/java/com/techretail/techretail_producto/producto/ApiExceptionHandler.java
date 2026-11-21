@@ -2,6 +2,7 @@ package com.techretail.techretail_producto.producto;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -33,6 +34,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<ApiError> peticionMalFormada(Exception ex) {
         return respuesta(HttpStatus.BAD_REQUEST, "Peticion mal formada");
+    }
+
+    /**
+     * Una restriccion de base de datos (por ejemplo un caracter nulo que
+     * PostgreSQL rechaza en TEXT) no debe escapar como 500. El cliente recibe
+     * un 409 estable y el detalle tecnico queda solo en el log.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> conflictoDeIntegridad(DataIntegrityViolationException ex) {
+        return respuesta(HttpStatus.CONFLICT,
+                "Conflicto de datos: la operacion viola una restriccion");
     }
 
     private static ResponseEntity<ApiError> respuesta(HttpStatus estado, String mensaje) {

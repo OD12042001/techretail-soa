@@ -89,6 +89,7 @@ class SeguridadAuditoriaRegressionTests {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
     }
 

@@ -3,6 +3,7 @@ package com.techretail.techretail_producto.producto;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -40,14 +41,17 @@ class ProductoSeguridadTests {
 
     @Test
     void elCatalogoSeLeeSinToken() throws Exception {
-        mockMvc.perform(get("/api/productos")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/productos"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
         mockMvc.perform(get("/api/productos/categorias")).andExpect(status().isOk());
     }
 
     @Test
     void escribirSinTokenDevuelve401() throws Exception {
         mockMvc.perform(post("/api/productos").contentType(MediaType.APPLICATION_JSON).content(JSON))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
         mockMvc.perform(put("/api/productos/1").contentType(MediaType.APPLICATION_JSON).content(JSON))
                 .andExpect(status().isUnauthorized());
     }

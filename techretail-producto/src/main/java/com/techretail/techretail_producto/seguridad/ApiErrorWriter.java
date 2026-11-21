@@ -30,6 +30,7 @@ final class ApiErrorWriter {
         // seguridad de la cadena no se aplican, se fijan aqui.
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
+        response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         response.getWriter().write("{\"status\":%d,\"error\":\"%s\",\"message\":\"%s\"}"
                 .formatted(status.value(), status.getReasonPhrase(), mensaje));
     }
