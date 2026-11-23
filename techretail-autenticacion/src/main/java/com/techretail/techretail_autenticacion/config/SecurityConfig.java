@@ -1,6 +1,9 @@
 package com.techretail.techretail_autenticacion.config;
 
+import com.techretail.techretail_autenticacion.security.JwtAuthenticationFilter;
 import com.techretail.techretail_autenticacion.security.JwtProperties;
+import com.techretail.techretail_autenticacion.security.JwtService;
+import com.techretail.techretail_autenticacion.security.Rol;
 import com.techretail.techretail_autenticacion.security.RestAccessDeniedHandler;
 import com.techretail.techretail_autenticacion.security.RestAuthenticationEntryPoint;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -15,6 +18,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 /**
  * Seguridad del AutenticacionService.
@@ -31,7 +35,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain authenticationSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain authenticationSecurityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -43,10 +47,12 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
+                        .requestMatchers("/api/usuarios/**").hasRole(Rol.ADMIN.name())
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new RestAuthenticationEntryPoint())
-                        .accessDeniedHandler(new RestAccessDeniedHandler()));
+                        .accessDeniedHandler(new RestAccessDeniedHandler()))
+                .addFilterAfter(new JwtAuthenticationFilter(jwtService), SecurityContextHolderFilter.class);
 
         return http.build();
     }

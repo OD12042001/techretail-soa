@@ -1,5 +1,6 @@
 package com.techretail.techretail_autenticacion.auth;
 
+import com.techretail.techretail_autenticacion.usuario.UsuarioNoEncontradoException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(UsuarioDuplicadoException.class)
     ResponseEntity<ApiError> usuarioDuplicado() {
         return respuesta(HttpStatus.CONFLICT, "El usuario ya esta registrado");
+    }
+
+    @ExceptionHandler(UsuarioNoEncontradoException.class)
+    ResponseEntity<ApiError> usuarioNoEncontrado() {
+        return respuesta(HttpStatus.NOT_FOUND, "Usuario no encontrado");
     }
 
     /** Dos altas simultaneas del mismo usuario: la restriccion unica decide. */

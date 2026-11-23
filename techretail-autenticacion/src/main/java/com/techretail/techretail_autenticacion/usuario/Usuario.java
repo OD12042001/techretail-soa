@@ -43,6 +43,13 @@ public class Usuario {
     @Column(name = "estado", length = 10)
     private String estado = "ACTIVO";
 
+    /**
+     * Cliente de negocio de db_cliente. Es nullable: ADMIN y EMPLEADO no
+     * representan a un cliente. No hay FK porque cada servicio tiene su base.
+     */
+    @Column(name = "id_cliente")
+    private Long idCliente;
+
     public Long getId() {
         return id;
     }
@@ -85,5 +92,13 @@ public class Usuario {
 
     public void setEstado(String estado) {
         this.estado = estado;
+    }
+
+    public Long getIdCliente() {
+        return idCliente;
+    }
+
+    public void setIdCliente(Long idCliente) {
+        this.idCliente = idCliente;
     }
 }

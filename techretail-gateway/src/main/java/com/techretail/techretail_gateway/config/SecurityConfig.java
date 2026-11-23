@@ -58,6 +58,8 @@ public class SecurityConfig {
                         // Catalogo: lectura publica, escritura solo ADMIN.
                         .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                         .requestMatchers("/api/productos/**").hasRole(admin)
+                        // Gestion de usuarios y roles: estrictamente ADMIN (D13).
+                        .requestMatchers("/api/usuarios/**").hasRole(admin)
                         // Recursos con rol especifico.
                         .requestMatchers("/api/pagos/**").hasAnyRole(admin, cliente)
                         .requestMatchers("/api/inventario/**").hasAnyRole(admin, empleado)
