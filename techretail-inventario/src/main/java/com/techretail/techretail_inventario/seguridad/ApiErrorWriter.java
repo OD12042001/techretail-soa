@@ -13,12 +13,12 @@ import org.springframework.http.MediaType;
  * <p>Los mensajes son constantes del codigo: nunca se reenvia al cliente el
  * motivo tecnico de un fallo de seguridad ni datos del token.</p>
  */
-final class ApiErrorWriter {
+public final class ApiErrorWriter {
 
     private ApiErrorWriter() {
     }
 
-    static void escribir(HttpServletResponse response, HttpStatus status, String mensaje) throws IOException {
+    public static void escribir(HttpServletResponse response, HttpStatus status, String mensaje) throws IOException {
         if (response.isCommitted()) {
             return;
         }

@@ -9,14 +9,14 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 /** Fabrica de JWT firmados con HS256 para las pruebas de seguridad. */
-final class TokensDePrueba {
+public final class TokensDePrueba {
 
-    static final String SECRETO_AJENO = "secreto-ajeno-de-pruebas-con-mas-de-32-bytes-para-hs256";
+    public static final String SECRETO_AJENO = "secreto-ajeno-de-pruebas-con-mas-de-32-bytes-para-hs256";
 
     private TokensDePrueba() {
     }
 
-    static String bearer(String rol, String secreto, String emisor, long minutos) {
+    public static String bearer(String rol, String secreto, String emisor, long minutos) {
         Instant ahora = Instant.now();
         return "Bearer " + Jwts.builder()
                 .setSubject("usuario@techretail.pe")
