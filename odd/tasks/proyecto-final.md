@@ -2,10 +2,10 @@
 
 Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre los 10 módulos independientes de TechRetail, manteniendo la suite 100 % ejecutable sin Docker y sin romper lo ya entregado en los Avances 1–3.
 
-- Rama de trabajo: `feature/proyecto-final` (se crea recién al aprobar el commit de P1; hoy `main` está limpio).
+- Rama de trabajo: `feature/proyecto-final` (creada con los cuatro commits de P1).
 - Estrategia de entrega: fases P1 → P7, con commits por unidad de trabajo y PR encadenados si el diff supera ~400 líneas.
 - Runner único: `.\scripts\test-all.ps1` (Maven Wrapper por módulo, perfil `test`, H2 en memoria, sin Docker).
-- Regla de esta sesión: ejecutar solo P1, no hacer commits y detenerse para revisión humana.
+- Regla de esta sesión: P1 ya está commiteada; ejecutar P2 completo, actualizar este documento y detenerse sin commits de P2 para revisión humana.
 
 ## Decisiones congeladas (D1–D14)
 
@@ -38,6 +38,21 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S8 — Sin regresiones.** La suite existente (127 pruebas) sigue verde; se agregan pruebas de seguridad, health, CORP y validación ZAP. No se hacen commits en esta sesión.
 - **S9 — Spike OpenFeign.** Verificado en P1: `spring-cloud-starter-openfeign:5.0.3` + `@EnableFeignClients` levanta contexto en Boot 4.1.1. No se requiere `RestClient`.
 - **S10 — Alcance.** P1 no implementa endpoints de negocio de los servicios en andamiaje; solo fundaciones, contratos y cierre de hallazgos.
+
+## Specs de P2
+
+- **S11 — D5 (idCliente).** `techretail-autenticacion` agrega la columna nullable `usuarios.id_cliente` con una migración `V2`; la entidad `Usuario` la mapea. El JWT incluye el claim `idCliente` solo cuando el usuario tiene valor; si es null, el claim no se emite. En P2 no hay endpoint público que asigne `idCliente`: las pruebas lo fijan por repositorio.
+- **S12 — D13 (usuarios/roles).** `GET /api/usuarios` y `PUT /api/usuarios/{id}/rol` viven bajo `/api/usuarios/**` y exigen estrictamente `ADMIN` en autenticación y en el gateway. Rol fuera del catálogo → `400`; usuario inexistente → `404`; sin token → `401`; rol insuficiente → `403`.
+- **S13 — Cliente (contrato V1/Avance2).** El contrato se alinea con la V1 y el Avance2: entrada `{nombres, tipoDocumento, numeroDocumento, email, telefono, direccion, ciudad}`; salida con `idCliente`, `fechaRegistro` y `estado`. `email` y `numeroDocumento` son únicos: duplicado → `409`. `POST /api/clientes` responde `201`; `GET /api/clientes/{id}` responde `200` o `404`; `PUT /api/clientes/{id}` actualiza y permite `estado=INACTIVO` como baja lógica.
+- **S14 — Cliente (seguridad y propiedad).** `POST/PUT` y `GET /api/clientes` exigen `ADMIN` o `EMPLEADO`. `GET /api/clientes/{id}` permite `ADMIN`/`EMPLEADO` o el propio `CLIENTE` comparando el claim `idCliente`; si el token `CLIENTE` no trae `idCliente` o no coincide → `403`. Sin token → `401`.
+- **S15 — Cliente (ruta interna).** `GET /internal/clientes/{id}` responde el cliente para llamadas servicio-a-servicio y exige `X-Service-Key`; sin cabecera o con valor distinto → `401` JSON. El gateway no enruta `/internal/**`.
+- **S16 — Inventario (contrato V1/Avance2).** El contrato se alinea con la V1 y el Avance2: `idTienda` forma parte de la ruta y de los cuerpos. `POST /api/inventario` da de alta un stock `{idProducto, idTienda, stock, stockMinimo}`; duplicado `(idProducto, idTienda)` → `409`. `GET /api/inventario/{idProducto}/{idTienda}` devuelve `stock`, `stockReservado`, `stockDisponible` y `stockMinimo`. `PUT /api/inventario/{idProducto}/{idTienda}` ajusta `stock` y `stockMinimo`; `stock` no puede quedar por debajo de `stockReservado`.
+- **S17 — Inventario (reserva atómica).** La reserva usa un update condicional `stock_reservado = stock_reservado + cantidad` con la guarda `stock - stock_reservado >= cantidad`, consistente en H2 modo PostgreSQL y PostgreSQL. Si algún ítem no alcanza, la transacción completa se revierte y responde `409` con `STOCK_INSUFICIENTE` y la lista de productos afectados.
+- **S18 — Inventario (ciclo de reserva).** `POST /internal/inventario/reservas` responde `201` con `idReserva`, `idPedido`, `estado`, `items` y `fechaReserva`. `POST /internal/inventario/reservas/{id}/confirmar` y `/liberar` responden `200`; confirmar/liberar dos veces es idempotente; confirmar una reserva liberada (o liberar una confirmada) → `409`; reserva inexistente → `404`.
+- **S19 — Inventario (alertas y stock.bajo).** Cuando `stock - stockReservado <= stockMinimo`, se persiste una alerta `PENDIENTE` por producto/tienda (sin duplicar pendientes). `GET /api/inventario/alertas` lista las alertas para `ADMIN`/`EMPLEADO`. La publicación de `stock.bajo` queda detrás de una interfaz `StockBajoPublisher` con implementación no-op por defecto, mockeable en tests y reemplazable por RabbitMQ en P4.
+- **S20 — Seguridad interna.** `/internal/**` en cliente e inventario exige `X-Service-Key` (`techretail.internal.service-key`); sin cabecera o con valor distinto → `401` JSON. Un JWT de CLIENTE no se reutiliza para llamadas internas. El gateway no enruta `/internal/**`.
+- **S21 — Pruebas.** Se agregan pruebas de controller, persistencia, seguridad, error dispatch, duplicados `409`, propiedad por `idCliente`, `409 STOCK_INSUFICIENTE`, liberación/confirmación idempotente, alertas y concurrencia. La suite sigue corriendo 100 % sin Docker: H2 en modo PostgreSQL y sin listeners de RabbitMQ.
+- **S22 — Cierre.** Se actualiza este documento, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo de tests y los riesgos. No se hacen commits de P2 en esta sesión.
 
 ## Roadmap P1–P7
 
@@ -126,6 +141,22 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 | T9 | Crear `scripts/test-all.ps1` | S7 | inline | completada |
 | T10 | Ejecutar suite completa sin Docker y corregir regresiones | S8 | inline | completada |
 | T11 | Informe final de P1 (archivos, tests, riesgos) | S8 | inline | completada |
+
+## Tasks de P2
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T12 | Migración V2, entidad y claim `idCliente` en autenticación | S11 | inline | completada (sin commit) |
+| T13 | Endpoints `/api/usuarios` + ruta/regla del gateway | S12 | inline | completada (sin commit) |
+| T14 | Cliente: entidad, repositorio, DTOs, servicio, controller y baja lógica | S13, S14 | inline | completada (sin commit) |
+| T15 | Cliente: filtro `X-Service-Key` y `/internal/clientes/{id}` | S15, S20 | inline | completada (sin commit) |
+| T16 | Inventario: V2 `stock_reservado` + cabecera de reservas + entidades | S16, S17 | inline | completada (sin commit) |
+| T17 | Inventario: endpoints públicos de alta, consulta y ajuste | S16 | inline | completada (sin commit) |
+| T18 | Inventario: reserva atómica, confirmación, liberación y alertas | S17, S18, S19 | inline | completada (sin commit) |
+| T19 | Inventario: filtro `X-Service-Key` y seguridad interna | S20 | inline | completada (sin commit) |
+| T20 | Pruebas de concurrencia y cierre de inventario | S17, S21 | inline | completada (sin commit) |
+| T21 | Actualizar `docs/contratos/contratos-p1.md` a v2 | S13, S16 | inline | completada (sin commit) |
+| T22 | Ejecutar `test-all.ps1`, actualizar este documento y reportar | S21, S22 | inline | completada (sin commit) |
 
 ## Log
 
@@ -224,3 +255,91 @@ Riesgos/observaciones para P2–P7:
 3. OpenFeign quedó verificado a nivel de contexto y compilación, no con llamadas HTTP reales; P4 debe cubrirlo con mocks/stubs y pruebas de contrato.
 4. Los endpoints de springdoc en los módulos nuevos quedan autenticados por `anyRequest().authenticated()`; si el curso exige Swagger público, se decide en P6.
 5. La suite no levanta PostgreSQL ni RabbitMQ: los health de Rabbit se desactivan solo en `test`; en ejecución real siguen activos.
+
+### L5 — Pedido P2 (verbatim)
+
+Hola. Vamos a cerrar los commits de la Fase P1 e implementar la Fase P2 (ClienteService e InventarioService) del proyecto TechRetail SOA.
+
+OBJETIVO CLARO
+Consolidar la Fase P1 en commits lógicos separados y ejecutar la Fase P2 completa: habilitar el soporte de idCliente en JWT y gestión mínima de roles (D5/D13), e implementar de punta a punta techretail-cliente y techretail-inventario con sus endpoints públicos, internos (/internal/**), reglas de seguridad y pruebas sin Docker.
+
+CONTEXTO Y AVANCES PREVIOS
+
+Proyecto y Stack: TechRetail SOA (Spring Boot 4.1.1, Java 21, Spring Cloud OpenFeign 5.0.3, PostgreSQL en puerto 5433, Flyway, OpenTelemetry/Jaeger).
+
+Estado actual: Fase P1 completada y verificada con .\scripts\test-all.ps1 (10/10 módulos en verde, 157 tests sin Docker), árbol de trabajo con cambios sin commitear y odd/tasks/proyecto-final.md creado.
+
+Indicaciones o restricciones clave: La suite completa debe seguir corriendo 100% sin Docker (H2 compatible con PostgreSQL, auto-startup=false para RabbitMQ en tests). No hagas commits de P2 automáticamente; detente tras validar P2 para revisión.
+
+RESPUESTAS Y DECISIONES TÉCNICAS
+
+[Commits de P1]: Aprobado el trabajo de P1. Separa el commit en las unidades lógicas que propusiste (fundaciones/seguridad, contratos/logback, fix ZAP, script/seguimiento) usando Conventional Commits y verifica git status limpio antes de tocar código de P2.
+
+[Observaciones de P1]: Aprobadas tus 5 observaciones. Dejamos la exclusión de UserDetailsServiceAutoConfiguration para P7, la visibilidad de Swagger/Springdoc para P6, y mantenemos el uso de X-Service-Key para llamadas internas en P5.
+
+[Soporte D5 y D13]: Antes de cerrar techretail-cliente, verifica e implementa en techretail-autenticacion (y ruta correspondiente en techretail-gateway si falta) el campo nullable id_cliente en usuarios + claim idCliente en el JWT (D5), y los endpoints mínimos GET /api/usuarios y PUT /api/usuarios/{id}/rol bajo rol ADMIN (D13).
+
+[Atomicidad de Inventario]: Usa una estrategia atómica de reserva de stock (update condicional o bloqueo pesimista) que funcione de forma consistente tanto en H2 (tests) como en PostgreSQL (producción). Deja preparada la interfaz/punto de publicación para stock.bajo (mockeable en tests) para conectarla al backbone RabbitMQ en P4.
+
+INSTRUCCIONES Y REGLAS DE EJECUCIÓN
+
+Revisa docs/contratos/contratos-p1.md, las migraciones V1 existentes y la configuración actual de autenticacion, cliente e inventario antes de proponer o escribir código.
+
+Paso 1: Ejecuta los commits lógicos de P1 y confírmame los hashes generados.
+
+Paso 2: Implementa el ajuste D5/D13 en techretail-autenticacion (y propagación del claim idCliente en JwtClaims donde corresponda) con sus pruebas.
+
+Paso 3: Implementa techretail-cliente completo (entidad, repositorio, servicio, controller, DTOs, validaciones, 409 por duplicados, baja lógica INACTIVO, ownership de CLIENTE por idCliente, endpoints POST/GET/PUT y tests de controller, persistencia, seguridad y error dispatch).
+
+Paso 4: Implementa techretail-inventario completo (entidades Inventario, Reserva, Alerta; endpoints públicos y /internal/inventario/** protegidos con X-Service-Key; operaciones de alta, consulta, reserva atómica, liberación, confirmación y alertas de stock bajo; tests de stock insuficiente 409 STOCK_INSUFICIENTE, liberación, alertas, concurrencia y seguridad).
+
+Actualiza el progreso en odd/tasks/proyecto-final.md al cerrar P2.
+
+Al finalizar P2, ejecuta .\scripts\test-all.ps1 para confirmar que los 10 módulos pasan en verde sin Docker y detente sin hacer commits de P2, mostrándome el resumen de cambios, hashes de P1, conteo actualizado de tests y cualquier bloqueo o riesgo detectado.
+
+Por favor, confirma que leíste la estructura y el contexto, y dame un resumen breve del plan de trabajo antes de empezar.
+
+### L6 — Decisión de contrato y ejecución de P1
+
+- Contrato P1 vs V1/Avance2: Cliente usa `nombres`, `tipoDocumento`, `numeroDocumento` y `ciudad`; Inventario usa `idTienda`. El usuario eligió alinear P2 con la V1 y el Avance2, actualizar `contratos-p1.md` a v2 y mantener la V1.
+- P1 commiteada en `feature/proyecto-final`: `e498777` (seguridad/fundaciones), `1d93eaf` (contratos/logback), `e4bbee3` (fix ZAP), `3e9aec9` (script/seguimiento). `git status` limpio antes de P2.
+
+### L7 — Ejecución de P2
+
+Implementado (sin commits, todo en el working tree):
+
+- **D5 — `idCliente`.** `V2__add_id_cliente_to_usuarios.sql` agrega `usuarios.id_cliente` nullable; `Usuario.idCliente`; `JwtClaims.ID_CLIENTE`; `JwtService.emitir(...)` recibe `idCliente` y solo agrega el claim cuando no es null; `TokenValidado` lo expone y `AuthService.autenticar` lo propaga. En P2 no hay endpoint público que asigne `idCliente`: los tests lo fijan por repositorio.
+- **D13 — usuarios/roles.** `UsuarioResponse`, `CambioRolRequest`, `UsuarioNoEncontradoException`, `UsuarioService`, `UsuarioController` con `@PreAuthorize("hasRole('ADMIN')")`; `ApiExceptionHandler` mapea 404. Se detectó que autenticación no validaba el JWT por sí misma (no tenía filtro): se agregó `JwtAuthenticationFilter` registrado con `addFilterAfter(..., SecurityContextHolderFilter.class)`; sin él `/api/usuarios/**` respondía 401 siempre. Gateway: ruta `[11]` `/api/usuarios/**` → `SERVICIO_AUTENTICACION_URL:8088` y regla `hasRole(admin)`.
+- **Cliente (contrato V1/Avance2).** `Cliente`, `ClienteRepository`, `ClienteRequest`, `ClienteResponse`, `ClienteService`, `ClienteController`, `ClienteInternoController`, excepciones y `ApiExceptionHandler`. Duplicados de `email`/`numeroDocumento` → 409; `estado=INACTIVO` como baja lógica. Ownership: `JwtService` extendido con `idCliente`, `JwtAuthenticationFilter` expone `ATRIBUTO_ID_CLIENTE`, `GET /api/clientes/{id}` compara el claim para CLIENTE (sin claim o distinto → 403). `@Pattern` con `(?i)` para aceptar minúsculas en `tipoDocumento`/`estado`.
+- **Cliente (interno).** `ServiceKeyFilter` con comparación `MessageDigest.isEqual` sobre `techretail.internal.service-key`; `/internal/**` permitAll + filtro; `GET /internal/clientes/{id}`; el gateway no enruta `/internal/**`. `ApiErrorWriter` pasó a público para reutilizarlo.
+- **Inventario.** `V2__add_stock_reservado_and_reserva_cabecera.sql`: `stock_reservado`, `reservas_cabecera`, `reservas.id_reserva`, índices. Entidades `Inventario`, `ReservaCabecera`, `Reserva`, `Alerta`; repositorios con updates condicionales `reservar`, `liberar`, `confirmar`, `ajustar` (`clearAutomatically = true`). `InventarioService` con reserva atómica multi-ítem (rollback completo si un ítem no alcanza), confirmar/liberar idempotentes, 409 en transición inválida, alerta `PENDIENTE` sin duplicados y publicación vía `StockBajoPublisher` (`NoOpStockBajoPublisher` por defecto, mockeable). Controllers públicos (`POST/GET/PUT /api/inventario`, `GET /api/inventario/alertas`) e internos (`POST /internal/inventario/reservas`, `.../confirmar`, `.../liberar`) con `X-Service-Key`. Modelo de stock: `stock` físico, `stockReservado` acumulado, `stockDisponible = stock - stockReservado`; la reserva no descuenta `stock`.
+- **Contratos v2.** `docs/contratos/contratos-p1.md` alineado a V1/Avance2 (Cliente e Inventario), sección Usuarios/roles D13, JWT `idCliente` opcional, sobre de error real sin `timestamp`, reserva atómica y `stock.bajo`.
+
+Verificación por módulo (sin Docker):
+
+| Módulo | P1 | P2 |
+| --- | ---: | ---: |
+| techretail-gateway | 27 | 27 |
+| techretail-autenticacion | 26 | 40 |
+| techretail-producto | 40 | 40 |
+| techretail-monitoreo | 25 | 25 |
+| techretail-cliente | 6 | 27 |
+| techretail-pedido | 6 | 6 |
+| techretail-pago | 7 | 7 |
+| techretail-inventario | 7 | 27 |
+| techretail-notificacion | 6 | 6 |
+| techretail-facturacion-sunat | 7 | 7 |
+| **Total** | **157** | **212** |
+
+- Nuevas pruebas: 55 (autenticación +14: 11 de D13 + 3 de JWT/`idCliente`; cliente +21: 18 de controller/contrato + 3 de persistencia; inventario +20 de controller, reserva, liberación, alertas y concurrencia real por el último ítem de stock).
+- `.\scripts\test-all.ps1` ejecutado desde la raíz: **10/10 módulos OK, exit 0**; surefire consolidado **212 tests, 0 fallos, 0 errores, 0 omitidos**.
+- `git status` con todos los cambios de P2 sin stage; no se hizo ningún commit de P2.
+
+Riesgos/observaciones para P3–P7:
+
+1. `reservas.id_reserva` queda nullable para no romper datos previos; la respuesta usa el id de `reservas_cabecera`. Si P3 exige `NOT NULL`, hay que migrar con backfill.
+2. La alerta se evalúa después del update condicional; con dos reservas concurrentes que dejan el stock justo en el mínimo puede persistirse una sola alerta (la restricción de "sin duplicar PENDIENTE" se cumple), pero el evento `stock.bajo` podría no emitirse una segunda vez. Aceptable hasta conectar RabbitMQ en P4.
+3. `NoOpStockBajoPublisher` no publica nada todavía: P4 debe reemplazarlo por el publisher AMQP y cubrirlo con tests de evento.
+4. El ownership de CLIENTE en cliente compara el claim `idCliente`; un token emitido antes de D5 (sin claim) recibe 403, no 401. Es el comportamiento especificado en S14.
+5. La suite sigue sin Docker: H2 modo PostgreSQL y sin listeners de RabbitMQ. La concurrencia se prueba con hilos dentro de la misma transacción H2; PostgreSQL real queda para la prueba manual de P3/P7.
+6. Las 5 observaciones de P1 siguen vigentes (exclusión de `UserDetailsServiceAutoConfiguration` en P7, springdoc autenticado a decidir en P6, `X-Service-Key` para llamadas internas, etc.).

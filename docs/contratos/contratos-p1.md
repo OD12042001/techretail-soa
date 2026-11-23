@@ -1,6 +1,8 @@
-# Contratos congelados — Fase P1
+# Contratos congelados — Fase P1 (v2, con P2 aplicada)
 
 Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquier cambio de forma, nombre de campo, código de estado o semántica requiere una decisión explícita y una nueva versión de este archivo.
+
+> **v2 (P2):** Cliente e Inventario se alinean con las migraciones V1 y el Avance2 (`nombres`, `tipoDocumento`, `numeroDocumento`, `ciudad`, `idTienda`). Se documentan `idCliente` en el JWT, la gestión de usuarios/roles y el contrato real de reservas.
 
 ## Convenciones comunes
 
@@ -14,10 +16,11 @@ Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquie
 {
   "status": 409,
   "error": "Conflict",
-  "message": "Conflicto de datos: la operacion viola una restriccion",
-  "timestamp": "2026-11-21T15:30:00"
+  "message": "Conflicto de datos: la operacion viola una restriccion"
 }
 ```
+
+- El sobre efectivo de P1/P2 tiene exactamente `status`, `error` y `message`; los rechazos de seguridad añaden `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` y `Cross-Origin-Resource-Policy: same-origin`.
 
 - Códigos usados: `400` petición inválida, `401` no autenticado, `403` rol insuficiente, `404` no encontrado, `409` conflicto de estado o integridad, `422` regla de negocio incumplida cuando no sea conflicto, `500` fallo no controlado.
 - Nunca se devuelve el detalle técnico de una excepción, un token, un PAN ni un CVV.
@@ -39,7 +42,7 @@ Claims emitidos por `techretail-autenticacion`:
 ```
 
 - `rol` ∈ `ADMIN | EMPLEADO | CLIENTE`.
-- `idCliente` es opcional hasta P2; cuando exista, identifica al cliente de negocio.
+- `idCliente` es opcional: se emite solo cuando la cuenta tiene un cliente de negocio asociado (D5). Un ADMIN/EMPLEADO no lo lleva; un CLIENTE sin vínculo tampoco.
 - Todos los servicios validan firma HS256, `iss`, `exp` y rol. Un token inválido en una ruta pública también devuelve `401` (fail-closed).
 
 ## Cabecera interna
@@ -56,15 +59,19 @@ X-Service-Key: <INTERNAL_SERVICE_KEY>
 
 ## Cliente
 
+Contrato alineado con la V1 de `db_cliente` y el Avance2. `nombres`, `tipoDocumento` y `numeroDocumento` son obligatorios; `numeroDocumento` y `email` son únicos.
+
 ### `POST /api/clientes` — ADMIN, EMPLEADO
 
 ```json
 {
-  "nombre": "Maria",
-  "apellido": "Fernandez",
+  "nombres": "Maria Fernandez",
+  "tipoDocumento": "DNI",
+  "numeroDocumento": "70123456",
   "email": "maria.fernandez@email.com",
   "telefono": "+51987654321",
-  "direccion": "Av. Siempre Viva 742, Lima"
+  "direccion": "Av. Siempre Viva 742, Lima",
+  "ciudad": "Lima"
 }
 ```
 
@@ -72,19 +79,56 @@ Respuesta `201`:
 
 ```json
 {
-  "id": 42,
-  "nombre": "Maria",
-  "apellido": "Fernandez",
+  "idCliente": 42,
+  "nombres": "Maria Fernandez",
+  "tipoDocumento": "DNI",
+  "numeroDocumento": "70123456",
   "email": "maria.fernandez@email.com",
   "telefono": "+51987654321",
   "direccion": "Av. Siempre Viva 742, Lima",
+  "ciudad": "Lima",
+  "estado": "ACTIVO",
   "fechaRegistro": "2026-11-21T15:30:00"
 }
 ```
 
-- `email` único; duplicado → `409`.
-- `GET /api/clientes/{id}`: ADMIN/EMPLEADO o el propio CLIENTE.
+- `tipoDocumento` ∈ `DNI | RUC | CE` (se normaliza a mayúsculas).
+- `email` se normaliza a minúsculas; duplicado → `409`.
+- `numeroDocumento` duplicado → `409`.
+- `estado` es opcional en el alta (`ACTIVO` por defecto).
+- `GET /api/clientes/{id}`: ADMIN/EMPLEADO o el propio CLIENTE comparando el claim `idCliente`. Un CLIENTE sin claim o con otro id → `403`; sin token → `401`.
 - `GET /api/clientes`: ADMIN/EMPLEADO.
+- `PUT /api/clientes/{id}`: ADMIN/EMPLEADO; actualiza los mismos campos y permite `estado=INACTIVO` como baja lógica (la fila no se borra).
+- `GET /internal/clientes/{id}`: lectura servicio-a-servicio con `X-Service-Key`; el gateway no enruta `/internal/**`.
+
+## Usuarios y roles (D13)
+
+### `GET /api/usuarios` — ADMIN
+
+Lista las cuentas sin exponer el hash de la contraseña:
+
+```json
+[
+  {
+    "idUsuario": 8,
+    "usuario": "maria.fernandez@email.com",
+    "nombre": "Maria Fernandez",
+    "rol": "CLIENTE",
+    "estado": "ACTIVO",
+    "idCliente": 42
+  }
+]
+```
+
+### `PUT /api/usuarios/{id}/rol` — ADMIN
+
+```json
+{ "rol": "EMPLEADO" }
+```
+
+- `rol` ∈ `ADMIN | EMPLEADO | CLIENTE` (se normaliza sin distinguir mayúsculas ni el prefijo `ROLE_`).
+- Rol fuera del catálogo → `400`; usuario inexistente → `404`; sin token → `401`; rol insuficiente → `403`.
+- La regla se aplica tanto en `techretail-autenticacion` como en el gateway; nunca vive bajo el prefijo público `/api/auth/**`.
 
 ## Pedido
 
@@ -172,11 +216,22 @@ Respuesta `201`:
 
 ## Inventario
 
-### `GET /api/inventario/{idProducto}` — ADMIN, EMPLEADO
+Contrato alineado con la V1 de `db_inventario` y el Avance2: `idTienda` forma parte de la ruta y de los cuerpos. El modelo de stock es `stock` físico, `stockReservado` acumulado y `stockDisponible = stock - stockReservado`.
+
+### `POST /api/inventario` — ADMIN, EMPLEADO
+
+```json
+{ "idProducto": 10, "idTienda": 1, "stock": 25, "stockMinimo": 5 }
+```
+
+- Duplicado `(idProducto, idTienda)` → `409`.
+
+### `GET /api/inventario/{idProducto}/{idTienda}` — ADMIN, EMPLEADO
 
 ```json
 {
   "idProducto": 10,
+  "idTienda": 1,
   "stock": 25,
   "stockReservado": 3,
   "stockDisponible": 22,
@@ -184,11 +239,17 @@ Respuesta `201`:
 }
 ```
 
-### `PUT /api/inventario/{idProducto}` — ADMIN, EMPLEADO
+### `PUT /api/inventario/{idProducto}/{idTienda}` — ADMIN, EMPLEADO
 
 ```json
 { "stock": 30, "stockMinimo": 5 }
 ```
+
+- `stock` no puede quedar por debajo de `stockReservado`; si se intenta → `409` con `STOCK_INSUFICIENTE`.
+
+### `GET /api/inventario/alertas` — ADMIN, EMPLEADO
+
+Lista las alertas de stock bajo (más recientes primero). Una alerta `PENDIENTE` por producto/tienda; no se duplican pendientes.
 
 ### `POST /internal/inventario/reservas` — servicio
 
@@ -196,8 +257,8 @@ Respuesta `201`:
 {
   "idPedido": 1001,
   "items": [
-    { "idProducto": 10, "cantidad": 2 },
-    { "idProducto": 15, "cantidad": 1 }
+    { "idProducto": 10, "idTienda": 1, "cantidad": 2 },
+    { "idProducto": 15, "idTienda": 1, "cantidad": 1 }
   ]
 }
 ```
@@ -210,17 +271,19 @@ Respuesta `201`:
   "idPedido": 1001,
   "estado": "RESERVADO",
   "items": [
-    { "idProducto": 10, "cantidad": 2 },
-    { "idProducto": 15, "cantidad": 1 }
+    { "idProducto": 10, "idTienda": 1, "cantidad": 2 },
+    { "idProducto": 15, "idTienda": 1, "cantidad": 1 }
   ],
   "fechaReserva": "2026-11-21T15:30:10"
 }
 ```
 
-- Stock insuficiente → `409` con `message` que enumera los productos sin stock.
-- `POST /internal/inventario/reservas/{id}/confirmar` → `200`, estado `CONFIRMADO`.
-- `POST /internal/inventario/reservas/{id}/liberar` → `200`, estado `LIBERADO`.
-- Confirmar dos veces es idempotente.
+- La reserva es atómica: update condicional `stock_reservado = stock_reservado + cantidad` con la guarda `stock - stock_reservado >= cantidad`. Si un item falla, se revierte la transacción completa.
+- Stock insuficiente → `409` con `message` que contiene `STOCK_INSUFICIENTE` y enumera los productos afectados.
+- `POST /internal/inventario/reservas/{id}/confirmar` → `200`, estado `CONFIRMADO`; descuenta `stock` y `stockReservado`.
+- `POST /internal/inventario/reservas/{id}/liberar` → `200`, estado `LIBERADO`; devuelve solo `stockReservado`.
+- Confirmar/liberar dos veces es idempotente; confirmar una reserva liberada (o liberar una confirmada) → `409`; reserva inexistente → `404`.
+- Cuando `stockDisponible <= stockMinimo` se persiste una alerta `PENDIENTE` y se publica `stock.bajo` mediante `StockBajoPublisher`. En P2 la implementación por defecto es un no-op; en P4 se conecta a RabbitMQ.
 
 ## Eventos RabbitMQ
 
