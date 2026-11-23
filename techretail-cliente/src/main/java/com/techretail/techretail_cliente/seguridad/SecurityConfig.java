@@ -1,8 +1,10 @@
 package com.techretail.techretail_cliente.seguridad;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -15,6 +17,9 @@ import org.springframework.security.web.header.writers.CrossOriginResourcePolicy
  * Seguridad en profundidad: aunque el gateway ya filtra por rol, este servicio
  * valida el JWT (firma, emisor, expiracion) y aplica la misma politica por si
  * mismo. Stateless, sin formulario ni HTTP Basic.
+ *
+ * <p>Las rutas {@code /internal/**} no usan JWT: exigen {@code X-Service-Key}
+ * mediante {@link ServiceKeyFilter}. El gateway no las enruta.</p>
  */
 @Configuration
 @EnableWebSecurity
@@ -22,7 +27,8 @@ import org.springframework.security.web.header.writers.CrossOriginResourcePolicy
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain clienteSecurityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    SecurityFilterChain clienteSecurityFilterChain(HttpSecurity http, JwtService jwtService,
+            @Value("${techretail.internal.service-key}") String serviceKey) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -37,12 +43,18 @@ public class SecurityConfig {
                         // filtro JWT; sin esta excepcion un 400/404 real se respondia como 401.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/api/clientes/**").authenticated()
-                        // Las rutas /internal/** se incorporan en P2 con X-Service-Key (D3).
+                        // La clave de servicio, no el JWT, protege /internal/**.
+                        .requestMatchers("/internal/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/clientes").hasAnyRole("ADMIN", "EMPLEADO")
+                        .requestMatchers(HttpMethod.POST, "/api/clientes").hasAnyRole("ADMIN", "EMPLEADO")
+                        .requestMatchers(HttpMethod.PUT, "/api/clientes/**").hasAnyRole("ADMIN", "EMPLEADO")
+                        // La propiedad del CLIENTE se valida en el controlador con idCliente.
+                        .requestMatchers(HttpMethod.GET, "/api/clientes/**").authenticated()
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new RestAuthenticationEntryPoint())
                         .accessDeniedHandler(new RestAccessDeniedHandler()))
+                .addFilterBefore(new ServiceKeyFilter(serviceKey), SecurityContextHolderFilter.class)
                 .addFilterAfter(new JwtAuthenticationFilter(jwtService), SecurityContextHolderFilter.class);
 
         return http.build();

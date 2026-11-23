@@ -9,22 +9,30 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
 /** Fabrica de JWT firmados con HS256 para las pruebas de seguridad. */
-final class TokensDePrueba {
+public final class TokensDePrueba {
 
-    static final String SECRETO_AJENO = "secreto-ajeno-de-pruebas-con-mas-de-32-bytes-para-hs256";
+    public static final String SECRETO_AJENO = "secreto-ajeno-de-pruebas-con-mas-de-32-bytes-para-hs256";
 
     private TokensDePrueba() {
     }
 
-    static String bearer(String rol, String secreto, String emisor, long minutos) {
+    public static String bearer(String rol, String secreto, String emisor, long minutos) {
+        return bearer(rol, secreto, emisor, minutos, null);
+    }
+
+    public static String bearer(String rol, String secreto, String emisor, long minutos, Long idCliente) {
         Instant ahora = Instant.now();
-        return "Bearer " + Jwts.builder()
+        var constructor = Jwts.builder()
                 .setSubject("usuario@techretail.pe")
                 .claim("rol", rol)
                 .claim("idUsuario", 1L)
                 .setIssuer(emisor)
                 .setIssuedAt(Date.from(ahora))
-                .setExpiration(Date.from(ahora.plus(minutos, ChronoUnit.MINUTES)))
+                .setExpiration(Date.from(ahora.plus(minutos, ChronoUnit.MINUTES)));
+        if (idCliente != null) {
+            constructor.claim("idCliente", idCliente);
+        }
+        return "Bearer " + constructor
                 .signWith(Keys.hmacShaKeyFor(secreto.getBytes(StandardCharsets.UTF_8)), SignatureAlgorithm.HS256)
                 .compact();
     }

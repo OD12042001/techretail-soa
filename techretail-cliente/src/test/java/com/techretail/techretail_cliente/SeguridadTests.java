@@ -52,7 +52,7 @@ class SeguridadTests {
     @Test
     void unTokenValidoConRolPermitidoNoEsRechazado() throws Exception {
         int estado = mockMvc.perform(get("/api/clientes/1")
-                .header(HttpHeaders.AUTHORIZATION, token("CLIENTE")))
+                .header(HttpHeaders.AUTHORIZATION, token("ADMIN")))
                 .andReturn().getResponse().getStatus();
         assertThat(estado).isNotIn(401, 403);
     }
