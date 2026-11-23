@@ -54,6 +54,21 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S21 — Pruebas.** Se agregan pruebas de controller, persistencia, seguridad, error dispatch, duplicados `409`, propiedad por `idCliente`, `409 STOCK_INSUFICIENTE`, liberación/confirmación idempotente, alertas y concurrencia. La suite sigue corriendo 100 % sin Docker: H2 en modo PostgreSQL y sin listeners de RabbitMQ.
 - **S22 — Cierre.** Se actualiza este documento, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo de tests y los riesgos. No se hacen commits de P2 en esta sesión.
 
+## Specs de P3
+
+> Replanificación efectiva: el roadmap original agrupaba Producto+Inventario en P3, Pedido+Pago en P4 y Facturación SOAP en P5. Producto e Inventario ya quedaron cerrados en P2, así que P3 ejecuta **Pago (D6)** y **Facturación SOAP (D9)** adelantando la parte de P4/P5 que no depende de Pedido ni de RabbitMQ. La instrucción del usuario manda sobre el orden del roadmap.
+
+- **S23 — Pago (simulador determinista).** `POST /api/pagos` acepta `{idPedido, monto, metodo, numeroTarjeta, titular, vencimiento, cvv}` y responde `201`. La regla del mock es la del contrato congelado: tarjeta terminada en `0000` → `APROBADO`; terminada en `0001` → `RECHAZADO`; cualquier otra → `APROBADO`. El ejemplo del contrato (`4111111111110000` → `APROBADO`) se respeta.
+- **S24 — Pago (sin PAN).** Solo se persiste `ultimos4`. Las columnas `numero_tarjeta` y `titular` de la V1 quedan siempre `NULL` porque la entidad no las mapea. La respuesta y los logs nunca contienen el PAN, el CVV ni el titular. Se comprueba con SQL directo en las pruebas.
+- **S25 — Pago (idempotencia).** La clave es la cabecera `Idempotency-Key` si viene; si no, `PEDIDO-<idPedido>`. Repetir la clave con el mismo pedido y monto devuelve el pago existente con `200` (sin cobrar de nuevo); con otro pedido u otro monto → `409`. Además un pedido nunca acumula dos pagos `APROBADO`: un segundo intento que aprobaría devuelve el aprobado existente. Un pago `RECHAZADO` sí admite un nuevo intento con otra clave.
+- **S26 — Pago (propiedad y roles).** `POST /api/pagos` exige `ADMIN` o `CLIENTE`; un `CLIENTE` sin claim `idCliente` recibe `403`. `GET /api/pagos/{id}` y `GET /api/pagos/pedido/{idPedido}` devuelven el pago o la lista de intentos solo al dueño (`idCliente` del claim) o a `ADMIN`; otro cliente → `403`; inexistente → `404`.
+- **S27 — Pago (ruta interna y evento).** `GET /internal/pagos/{id}` y `GET /internal/pagos/pedido/{idPedido}` exigen `X-Service-Key` y no aplican claim. `PagoAprobadoPublisher` con `NoOpPagoAprobadoPublisher` por defecto deja listo `pago.aprobado` para RabbitMQ en P4.
+- **S28 — Facturación (SOAP contract-first).** `@EnableWs` + `MessageDispatcherServlet` en `/ws/*`, `@Endpoint` con `@PayloadRoot(namespace="http://techretail.com/facturacion", localPart="FacturaRequest")`. El WSDL se publica en `/ws/facturacion.wsdl` y también en `/ws/facturacion?wsdl`. `idPedido` sigue siendo opcional.
+- **S29 — Facturación (mock SUNAT y persistencia).** RUC terminado en `0` → `EMITIDA`, terminado en `1` → `RECHAZADA`, cualquier otro → `EMITIDA`. La factura se persiste en `facturas` en ambos casos con `numeroFactura` `F001-########` derivado del id y único. `V2` agrega `id_pedido` nullable con índice.
+- **S30 — Facturación (SOAP Fault).** `ruc` que no sea 11 dígitos, `monto` no positivo o `descripcion` vacía producen un SOAP Fault de cliente con razón `Solicitud de factura invalida` y el detalle del campo en `<fac:detalle>`; no se persiste nada.
+- **S31 — Facturación (seguridad).** `/ws/**` acepta JWT `ADMIN`/`EMPLEADO` **o** `X-Service-Key` (identidad sintética `ROLE_SERVICIO`) para que Pedido pueda emitir facturas en P5 sin reutilizar el JWT de un `CLIENTE`. Sin credenciales → `401`; `CLIENTE` → `403`; clave inválida → `401`. El WSDL tampoco es público.
+- **S32 — Cierre de P3.** Se actualizan este documento y `docs/contratos/contratos-p1.md` solo donde P3 necesitó precisión, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo consolidado y los riesgos. **No se hacen commits de P3 en esta sesión.**
+
 ## Roadmap P1–P7
 
 ### P1 — Fundaciones transversales, contratos y cierre ZAP
@@ -146,17 +161,33 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 
 | ID | Tarea | Specs | Ruta | Estado |
 | --- | --- | --- | --- | --- |
-| T12 | Migración V2, entidad y claim `idCliente` en autenticación | S11 | inline | completada (sin commit) |
-| T13 | Endpoints `/api/usuarios` + ruta/regla del gateway | S12 | inline | completada (sin commit) |
-| T14 | Cliente: entidad, repositorio, DTOs, servicio, controller y baja lógica | S13, S14 | inline | completada (sin commit) |
-| T15 | Cliente: filtro `X-Service-Key` y `/internal/clientes/{id}` | S15, S20 | inline | completada (sin commit) |
-| T16 | Inventario: V2 `stock_reservado` + cabecera de reservas + entidades | S16, S17 | inline | completada (sin commit) |
-| T17 | Inventario: endpoints públicos de alta, consulta y ajuste | S16 | inline | completada (sin commit) |
-| T18 | Inventario: reserva atómica, confirmación, liberación y alertas | S17, S18, S19 | inline | completada (sin commit) |
-| T19 | Inventario: filtro `X-Service-Key` y seguridad interna | S20 | inline | completada (sin commit) |
-| T20 | Pruebas de concurrencia y cierre de inventario | S17, S21 | inline | completada (sin commit) |
-| T21 | Actualizar `docs/contratos/contratos-p1.md` a v2 | S13, S16 | inline | completada (sin commit) |
-| T22 | Ejecutar `test-all.ps1`, actualizar este documento y reportar | S21, S22 | inline | completada (sin commit) |
+| T12 | Migración V2, entidad y claim `idCliente` en autenticación | S11 | inline | completada — `1379059` |
+| T13 | Endpoints `/api/usuarios` + ruta/regla del gateway | S12 | inline | completada — `1379059` |
+| T14 | Cliente: entidad, repositorio, DTOs, servicio, controller y baja lógica | S13, S14 | inline | completada — `e8fd6eb` |
+| T15 | Cliente: filtro `X-Service-Key` y `/internal/clientes/{id}` | S15, S20 | inline | completada — `e8fd6eb` |
+| T16 | Inventario: V2 `stock_reservado` + cabecera de reservas + entidades | S16, S17 | inline | completada — `9e5c5c9` |
+| T17 | Inventario: endpoints públicos de alta, consulta y ajuste | S16 | inline | completada — `9e5c5c9` |
+| T18 | Inventario: reserva atómica, confirmación, liberación y alertas | S17, S18, S19 | inline | completada — `9e5c5c9` |
+| T19 | Inventario: filtro `X-Service-Key` y seguridad interna | S20 | inline | completada — `9e5c5c9` |
+| T20 | Pruebas de concurrencia y cierre de inventario | S17, S21 | inline | completada — `9e5c5c9` |
+| T21 | Actualizar `docs/contratos/contratos-p1.md` a v2 | S13, S16 | inline | completada — `da069f3` |
+| T22 | Ejecutar `test-all.ps1`, actualizar este documento y reportar | S21, S22 | inline | completada — `da069f3` |
+
+## Tasks de P3
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T23 | Pago: V2 (`id_cliente`, `ultimos4`, `clave_idempotencia`), entidad y repositorio | S24, S25 | inline | completada (sin commit) |
+| T24 | Pago: DTOs, `TarjetaSimulador`, servicio con idempotencia y propiedad | S23, S25, S26 | inline | completada (sin commit) |
+| T25 | Pago: controllers públicos e internos, `ApiExceptionHandler`, `ServiceKeyFilter` | S26, S27 | inline | completada (sin commit) |
+| T26 | Pago: `PagoAprobadoPublisher` + NoOp y claim `idCliente` en su JWT | S27 | inline | completada (sin commit) |
+| T27 | Pago: 23 pruebas de contrato, idempotencia, persistencia y seguridad | S23–S27 | inline | completada (sin commit) |
+| T28 | Facturación: V2 `id_pedido`, entidad `Factura` y repositorio | S29 | inline | completada (sin commit) |
+| T29 | Facturación: `WebServiceConfig`, `@EnableWs`, WSDL y `WsdlQueryFilter` | S28 | inline | completada (sin commit) |
+| T30 | Facturación: `FacturaService`, endpoint SOAP y resolución de SOAP Fault | S29, S30 | inline | completada (sin commit) |
+| T31 | Facturación: `ServiceKeyFilter` dual y reglas de `/ws/**` | S31 | inline | completada (sin commit) |
+| T32 | Facturación: 10 pruebas de endpoint + 10 de seguridad/WSDL | S28–S31 | inline | completada (sin commit) |
+| T33 | Actualizar contratos y este documento; `test-all.ps1` y reporte | S32 | inline | completada (sin commit) |
 
 ## Log
 
@@ -343,3 +374,66 @@ Riesgos/observaciones para P3–P7:
 4. El ownership de CLIENTE en cliente compara el claim `idCliente`; un token emitido antes de D5 (sin claim) recibe 403, no 401. Es el comportamiento especificado en S14.
 5. La suite sigue sin Docker: H2 modo PostgreSQL y sin listeners de RabbitMQ. La concurrencia se prueba con hilos dentro de la misma transacción H2; PostgreSQL real queda para la prueba manual de P3/P7.
 6. Las 5 observaciones de P1 siguen vigentes (exclusión de `UserDetailsServiceAutoConfiguration` en P7, springdoc autenticado a decidir en P6, `X-Service-Key` para llamadas internas, etc.).
+
+### L8 — Ejecución de P3 (pago y facturación SOAP)
+
+**P2 cerrado primero.** Los cambios de P2 se consolidaron en 4 commits sobre `feature/proyecto-final` y el árbol quedó limpio antes de tocar P3:
+
+| Commit | Contenido |
+| --- | --- |
+| `1379059` | `feat(autenticacion)`: D5 (`idCliente`) + D13 (`/api/usuarios`) + ruta/regla del gateway |
+| `e8fd6eb` | `feat(cliente)`: CRUD con propiedad por `idCliente` y `/internal/clientes/{id}` |
+| `9e5c5c9` | `feat(inventario)`: stock, reserva atómica, confirmar/liberar y alertas |
+| `da069f3` | `docs(contracts)`: contratos v2 + este documento |
+
+**Spike previo (sin bloqueo).** `.\mvnw.cmd -o generate-sources` con jaxb2-maven-plugin 3.1.0 genera `com.techretail.facturacion.{FacturaRequest,FacturaResponse,ObjectFactory}`; `idPedido` sale como `Long` (nullable) y `monto` como `BigDecimal`. Spring-WS 5.0.2 + `spring-ws-test` 5.0.2 y `@EnableWs` levantan en Boot 4.1.1.
+
+**Hallazgo del spike que sí obligó un cambio:** Spring-WS 5 ya no arrastra `wsdl4j`, así que `DefaultWsdl11Definition` falla con `NoClassDefFoundError: javax/wsdl/extensions/ExtensibilityElement`. Se agregó `wsdl4j:wsdl4j:1.6.3` explícito al pom de facturación (solo lo necesita la generación del WSDL; el endpoint SOAP funciona sin él).
+
+**Pago implementado.**
+
+- `V2__add_id_cliente_and_idempotencia.sql`: `id_cliente`, `ultimos4`, `clave_idempotencia` + índice único, índices por pedido y cliente. `numero_tarjeta` y `titular` de la V1 **nunca se escriben**.
+- `Pago`, `PagoRepository`, `PagoRequest`/`PagoResponse`, `TarjetaSimulador`, `PagoService`, `PagoController`, `PagoInternoController`, excepciones y `ApiExceptionHandler`.
+- Idempotencia: `Idempotency-Key` o `PEDIDO-<idPedido>`; mismo pedido+monto → `200` con el pago existente; distinto → `409`; un pedido no acumula dos `APROBADO`; un `RECHAZADO` permite reintento con otra clave.
+- `Pago.fecha` se trunca a segundos para que el replay devuelva exactamente el mismo JSON (la base redondeaba la precisión de nanos).
+- Seguridad: `ADMIN`/`CLIENTE` en `/api/pagos/**`; `CLIENTE` sin claim `idCliente` → `403`; dueño o `ADMIN` para leer; `/internal/pagos/**` con `X-Service-Key`. `JwtClaims`/`JwtService`/`JwtAuthenticationFilter` extendidos con `idCliente`.
+- `PagoAprobadoPublisher` + `NoOpPagoAprobadoPublisher`: `pago.aprobado` queda listo para RabbitMQ en P4.
+
+**Facturación implementada.**
+
+- `V2__add_id_pedido_to_facturas.sql`: `id_pedido` nullable + índice y índice único en `numero_factura`.
+- `Factura`, `FacturaRepository`, `FacturaService` (validación, mock SUNAT, `F001-%08d` tras `saveAndFlush`), `FacturacionEndpoint`, `FacturaRequestInvalidaException`.
+- `WebServiceConfig` con `@EnableWs`, `MessageDispatcherServlet` en `/ws/*`, `DefaultWsdl11Definition` llamado `facturacion` y `SimpleXsdSchema` sobre `wsdl/facturacion.xsd`.
+- `FacturacionFaultResolver extends SoapFaultMappingExceptionResolver`: razón estable + `<fac:detalle>` con el campo inválido. El mapeo declarativo no admite texto dinámico y la interfaz `SoapFault` no expone `addFaultReasonText`.
+- `WsdlQueryFilter`: Spring-WS resuelve el WSDL por sufijo `.wsdl`, así que un filtro reenvía `/ws/facturacion?wsdl` a `/ws/facturacion.wsdl` para que la URL documentada en el contrato funcione.
+- `ServiceKeyFilter` dual: `/internal/**` exige la clave; en `/ws/**` una clave válida autentica como `ROLE_SERVICIO` y sin cabecera sigue el camino JWT. Se registra con `addFilterBefore(..., AuthorizationFilter.class)`; hubo que aceptar reemplazar la autenticación anónima, porque `AnonymousAuthenticationFilter` corre antes y dejaba `authentication != null`.
+
+**Verificación por módulo (sin Docker):**
+
+| Módulo | P2 | P3 |
+| --- | ---: | ---: |
+| techretail-gateway | 27 | 27 |
+| techretail-autenticacion | 40 | 40 |
+| techretail-producto | 40 | 40 |
+| techretail-monitoreo | 25 | 25 |
+| techretail-cliente | 27 | 27 |
+| techretail-pedido | 6 | 6 |
+| techretail-pago | 7 | **30** |
+| techretail-inventario | 27 | 27 |
+| techretail-notificacion | 6 | 6 |
+| techretail-facturacion-sunat | 7 | **27** |
+| **Total** | **212** | **255** |
+
+- Nuevas pruebas: 43 (pago +23, facturación +20).
+- `.\scripts\test-all.ps1` ejecutado desde la raíz: **10/10 módulos OK, exit 0**; surefire consolidado **255 tests, 0 fallos, 0 errores, 0 omitidos**.
+- `git status` con todos los cambios de P3 sin stage; no se hizo ningún commit de P3.
+
+**Riesgos/observaciones para P4–P7:**
+
+1. **Contradicción de contrato resuelta a favor del documento.** La instrucción de la sesión decía "tarjeta terminada en `0000` → RECHAZADO", pero el contrato congelado (v2) y su propio ejemplo dicen `0000` → `APROBADO` y `0001` → `RECHAZADO`. Se implementó el contrato. Si se quiere invertir, hay que cambiar contrato y pruebas juntos.
+2. `POST /internal/pagos` no existe todavía: P5 puede o reenviar el JWT del `CLIENTE` (la ruta pública ya lo admite) o agregar la variante interna con `X-Service-Key`. Las lecturas internas ya están.
+3. `wsdl4j:1.6.3` es una dependencia nueva y **no** viene gestionada por el BOM de Boot 4: la versión está fijada a mano.
+4. `GET /api/pagos/pedido/{idPedido}` devuelve una **lista** de intentos (puede haber un `RECHAZADO` y luego un `APROBADO`). El contrato solo definía `GET /api/pagos/{id}`.
+5. La factura `RECHAZADA` también recibe `numeroFactura`; se conserva el intento. Si el negocio exige no numerar rechazos, es un cambio de una línea en `FacturaService`.
+6. Dos contextos de prueba de facturación (MOCK para `MockWebServiceClient`, `RANDOM_PORT` para HTTP real) comparten la misma base H2; Flyway ve la historia ya aplicada en el segundo arranque.
+7. Las observaciones de P1/P2 sobre `reservas.id_reserva` nullable y el publisher no-op de stock siguen vigentes para P4.

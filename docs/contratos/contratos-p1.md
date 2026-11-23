@@ -214,6 +214,14 @@ Respuesta `201`:
 - `GET /api/pagos/{id}`: dueño o ADMIN.
 - Un pago `RECHAZADO` deja el pedido en `PENDIENTE` y publica `pago.rechazado`.
 
+**Precisión P3 (implementado).**
+
+- **Idempotencia.** La clave es la cabecera opcional `Idempotency-Key`; si no viene, se usa `PEDIDO-<idPedido>`. Repetir la clave con el mismo `idPedido` y el mismo `monto` devuelve el pago ya registrado con **`200`** y el mismo cuerpo (no vuelve a cobrar). La misma clave con otro pedido u otro monto → **`409`**. Además, un pedido nunca acumula dos pagos `APROBADO`: un segundo intento que aprobaría devuelve el aprobado existente con `200`. Un pago `RECHAZADO` sí admite un nuevo intento enviando otra clave.
+- **Consulta por pedido.** `GET /api/pagos/pedido/{idPedido}` devuelve la **lista** de intentos del pedido, del más antiguo al más nuevo (`200`), o `404` si no hay ninguno. Misma regla de propiedad que `GET /api/pagos/{id}`: dueño o `ADMIN`; otro cliente → `403`.
+- **Ruta interna.** `GET /internal/pagos/{id}` y `GET /internal/pagos/pedido/{idPedido}` exigen `X-Service-Key` y no aplican el claim `idCliente`. El gateway no enruta `/internal/**`.
+- **Roles.** `POST /api/pagos` exige `ADMIN` o `CLIENTE`; un `CLIENTE` sin claim `idCliente` recibe `403` (no puede tener pagos propios). `EMPLEADO` → `403`.
+- **Evento.** `pago.aprobado` se publica detrás de `PagoAprobadoPublisher`; en P3 la implementación por defecto es no-op hasta conectar RabbitMQ en P4.
+
 ## Inventario
 
 Contrato alineado con la V1 de `db_inventario` y el Avance2: `idTienda` forma parte de la ruta y de los cuerpos. El modelo de stock es `stock` físico, `stockReservado` acumulado y `stockDisponible = stock - stockReservado`.
@@ -347,6 +355,14 @@ Respuesta `201`:
 - `estado` ∈ `EMITIDA | RECHAZADA`.
 - El mock es determinístico: RUC terminado en `0` → `EMITIDA`; terminado en `1` → `RECHAZADA`; cualquier otro → `EMITIDA`.
 
+**Precisión P3 (implementado).**
+
+- **WSDL.** Se publica en `GET /ws/facturacion.wsdl` y también en `GET /ws/facturacion?wsdl` (Spring-WS resuelve el sufijo `.wsdl`; un filtro reenvía la forma con parámetro). Por el gateway queda en `http://localhost:8090/ws/facturacion?wsdl`. El WSDL no es público: exige `ADMIN`, `EMPLEADO` o `X-Service-Key`.
+- **Numeración.** `numeroFactura` se deriva del id persistido con el formato `F001-########` (8 dígitos) y tiene índice único. La factura se persiste también cuando el mock responde `RECHAZADA`, para conservar el intento.
+- **Correlación.** `facturas.id_pedido` es nullable y se llena con el `idPedido` opcional del request (migración `V2`).
+- **SOAP Fault.** `ruc` que no sea exactamente 11 dígitos, `monto` nulo o no positivo, o `descripcion` vacía producen un fault de cliente con razón `Solicitud de factura invalida` y un `<fac:detalle>` con el campo inválido. HTTP `500`, `faultcode` `SOAP-ENV:Client`. No se persiste nada.
+- **Seguridad de invocación.** `/ws/**` acepta JWT `ADMIN`/`EMPLEADO` **o** `X-Service-Key`; la clave autentica como servicio interno (`ROLE_SERVICIO`) para que Pedido pueda emitir facturas en P5 sin reutilizar el JWT de un `CLIENTE`. Sin credenciales → `401`; `CLIENTE` → `403`; clave inválida → `401`.
+
 ## Registro de servicios (UDDI-like)
 
 ### `GET /api/registro/servicios` — público
@@ -396,3 +412,5 @@ Respuesta `201`:
 | `/api/registro/servicios` GET | sí | sí | sí | sí |
 | `/api/registro/servicios` POST | no | no | no | sí |
 | `/internal/**` | no | no | no | no (solo `X-Service-Key`) |
+
+En P3 se suman dos precisiones sobre esta matriz: `/ws/facturacion/**` también acepta `X-Service-Key` (identidad de servicio, pensada para Pedido en P5) y `/api/pagos/**` expone además `GET /api/pagos/pedido/{idPedido}` con la misma regla de propiedad que `GET /api/pagos/{id}`.
