@@ -1,5 +1,6 @@
 package com.techretail.techretail_pago.seguridad;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,7 +23,8 @@ import org.springframework.security.web.header.writers.CrossOriginResourcePolicy
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain pagoSecurityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    SecurityFilterChain pagoSecurityFilterChain(HttpSecurity http, JwtService jwtService,
+            @Value("${techretail.internal.service-key}") String serviceKey) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -37,13 +39,15 @@ public class SecurityConfig {
                         // filtro JWT; sin esta excepcion un 400/404 real se respondia como 401.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        // La clave de servicio, no el JWT, protege /internal/**.
+                        .requestMatchers("/internal/**").permitAll()
                         .requestMatchers("/api/pagos/**")
                         .hasAnyRole(Rol.ADMIN.name(), Rol.CLIENTE.name())
-                        // Las rutas /internal/** se incorporan en P4 con X-Service-Key (D3).
                         .anyRequest().authenticated())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new RestAuthenticationEntryPoint())
                         .accessDeniedHandler(new RestAccessDeniedHandler()))
+                .addFilterBefore(new ServiceKeyFilter(serviceKey), SecurityContextHolderFilter.class)
                 .addFilterAfter(new JwtAuthenticationFilter(jwtService), SecurityContextHolderFilter.class);
 
         return http.build();

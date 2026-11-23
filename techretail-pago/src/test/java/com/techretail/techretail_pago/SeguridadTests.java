@@ -51,10 +51,11 @@ class SeguridadTests {
 
     @Test
     void unTokenValidoConRolPermitidoNoEsRechazado() throws Exception {
-        int estado = mockMvc.perform(get("/api/pagos/1")
+        // Id inexistente a proposito: el token pasa la cadena y el controlador
+        // responde 404 sin depender de los datos que dejaron otras pruebas.
+        mockMvc.perform(get("/api/pagos/{id}", 999_999L)
                 .header(HttpHeaders.AUTHORIZATION, token("CLIENTE")))
-                .andReturn().getResponse().getStatus();
-        assertThat(estado).isNotIn(401, 403);
+                .andExpect(status().isNotFound());
     }
 
     @Test

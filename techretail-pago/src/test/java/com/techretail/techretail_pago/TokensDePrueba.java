@@ -17,14 +17,22 @@ final class TokensDePrueba {
     }
 
     static String bearer(String rol, String secreto, String emisor, long minutos) {
+        return bearer(rol, secreto, emisor, minutos, null);
+    }
+
+    static String bearer(String rol, String secreto, String emisor, long minutos, Long idCliente) {
         Instant ahora = Instant.now();
-        return "Bearer " + Jwts.builder()
+        var constructor = Jwts.builder()
                 .setSubject("usuario@techretail.pe")
                 .claim("rol", rol)
                 .claim("idUsuario", 1L)
                 .setIssuer(emisor)
                 .setIssuedAt(Date.from(ahora))
-                .setExpiration(Date.from(ahora.plus(minutos, ChronoUnit.MINUTES)))
+                .setExpiration(Date.from(ahora.plus(minutos, ChronoUnit.MINUTES)));
+        if (idCliente != null) {
+            constructor.claim("idCliente", idCliente);
+        }
+        return "Bearer " + constructor
                 .signWith(Keys.hmacShaKeyFor(secreto.getBytes(StandardCharsets.UTF_8)), SignatureAlgorithm.HS256)
                 .compact();
     }
