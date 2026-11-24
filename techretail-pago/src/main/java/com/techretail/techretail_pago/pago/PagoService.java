@@ -76,7 +76,8 @@ public class PagoService {
                     guardado.getId(),
                     guardado.getIdPedido(),
                     guardado.getMonto(),
-                    guardado.getOperacion()));
+                    guardado.getOperacion(),
+                    guardado.getIdCliente()));
         }
         return new Registro(aResponse(guardado), false);
     }

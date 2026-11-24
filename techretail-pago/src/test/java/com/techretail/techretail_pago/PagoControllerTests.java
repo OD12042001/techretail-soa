@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.techretail.techretail_pago.pago.Pago;
+import com.techretail.techretail_pago.pago.PagoAprobadoPublisher;
 import com.techretail.techretail_pago.pago.PagoRepository;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -45,6 +47,10 @@ class PagoControllerTests {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    /** Sin broker en la suite: el evento se prueba en su propio test unitario. */
+    @MockitoBean
+    private PagoAprobadoPublisher pagoAprobadoPublisher;
 
     @Value("${techretail.security.jwt.secret}")
     private String secreto;
