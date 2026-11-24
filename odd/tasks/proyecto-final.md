@@ -69,6 +69,19 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S31 — Facturación (seguridad).** `/ws/**` acepta JWT `ADMIN`/`EMPLEADO` **o** `X-Service-Key` (identidad sintética `ROLE_SERVICIO`) para que Pedido pueda emitir facturas en P5 sin reutilizar el JWT de un `CLIENTE`. Sin credenciales → `401`; `CLIENTE` → `403`; clave inválida → `401`. El WSDL tampoco es público.
 - **S32 — Cierre de P3.** Se actualizan este documento y `docs/contratos/contratos-p1.md` solo donde P3 necesitó precisión, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo consolidado y los riesgos. **No se hacen commits de P3 en esta sesión.**
 
+## Specs de P4
+
+- **S33 — Envelope y serialización.** El exchange es `techretail.eventos` (topic, durable). El sobre JSON es `{eventId, tipo, version, timestamp, payload}`; `eventId` es un UUID, `version` empieza en `1` y `timestamp` es ISO-8601. Los mensajes se publican persistentes (`deliveryMode=PERSISTENT`) con `content-type: application/json`. La conversión es explícita con `JacksonJsonMessageConverter` (Jackson 3) y `DefaultJacksonJavaTypeMapper` con `TypePrecedence.INFERRED`: cada servicio tiene sus propias clases y el consumidor usa el tipo inferido de la firma del listener, sin acoplarse al nombre de clase del productor.
+- **S34 — Topología de notificaciones.** Colas durables `techretail.notificaciones` (bindings `pedido.confirmado`, `pago.aprobado`) y `techretail.alertas` (binding `stock.bajo`). Ambas declaran dead-letter exchange `techretail.eventos.dlx` y routing key `techretail.dlq`; la DLQ durable es `techretail.dlq`.
+- **S35 — Productor inventario.** `RabbitStockBajoPublisher` reemplaza a `NoOpStockBajoPublisher` y publica `stock.bajo` con payload `{idProducto, idTienda, stockActual, stockMinimo}`. El servicio de inventario no cambia su punto de extensión `StockBajoPublisher`.
+- **S36 — Productor pago.** `techretail-pago` agrega `spring-boot-starter-amqp` y `spring-boot-starter-amqp-test`. `RabbitPagoAprobadoPublisher` reemplaza al NoOp y publica `pago.aprobado` con `{idPago, idPedido, monto, referencia, idCliente}`; `idCliente` es nullable (ADMIN). El perfil `test` desactiva listeners y health de Rabbit.
+- **S37 — Productor pedido.** `PedidoConfirmadoPublisher` + `RabbitPedidoConfirmadoPublisher` publican `pedido.confirmado` con `{idPedido, idCliente, total, estado}`. Queda listo para que la saga de P5 lo invoque; en P4 no hay llamador de negocio.
+- **S38 — Persistencia e idempotencia de notificación.** La migración `V2` agrega `evento_id` (nullable, índice único), `id_cliente` e `id_pedido` a `notificaciones`. La entidad, el repositorio y el servicio mapean los tres eventos. Un `evento_id` ya procesado se ignora limpiamente, sin excepción hacia la DLQ.
+- **S39 — Consumidores.** `@RabbitListener` en `techretail.notificaciones` y `techretail.alertas`. El listener valida el sobre y el payload; un payload inválido o un tipo no soportado lanza excepción para que el mensaje termine en la DLQ. Las pruebas invocan los listeners directamente, sin broker.
+- **S40 — API REST de notificaciones.** `GET /api/notificaciones` y `GET /api/notificaciones/{id}` exigen JWT. `ADMIN` y `EMPLEADO` ven todas; un `CLIENTE` ve solo las suyas comparando el claim `idCliente`; un `CLIENTE` sin claim recibe `403`; otro cliente recibe `403`; inexistente `404`; sin token `401`.
+- **S41 — Pruebas P4.** Cada productor se prueba con `RabbitTemplate` mockeado verificando exchange, routing key, envelope y persistencia. Notificación se prueba con los tres eventos, duplicado por `evento_id`, payload inválido, controller, seguridad y topología declarativa. La suite sigue sin Docker.
+- **S42 — Cierre de P4.** Se actualizan `docs/contratos/contratos-p1.md` (v3) y este documento, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo consolidado y los riesgos. **No se hacen commits de P4 en esta sesión.**
+
 ## Roadmap P1–P7
 
 ### P1 — Fundaciones transversales, contratos y cierre ZAP
@@ -177,17 +190,30 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 
 | ID | Tarea | Specs | Ruta | Estado |
 | --- | --- | --- | --- | --- |
-| T23 | Pago: V2 (`id_cliente`, `ultimos4`, `clave_idempotencia`), entidad y repositorio | S24, S25 | inline | completada (sin commit) |
-| T24 | Pago: DTOs, `TarjetaSimulador`, servicio con idempotencia y propiedad | S23, S25, S26 | inline | completada (sin commit) |
-| T25 | Pago: controllers públicos e internos, `ApiExceptionHandler`, `ServiceKeyFilter` | S26, S27 | inline | completada (sin commit) |
-| T26 | Pago: `PagoAprobadoPublisher` + NoOp y claim `idCliente` en su JWT | S27 | inline | completada (sin commit) |
-| T27 | Pago: 23 pruebas de contrato, idempotencia, persistencia y seguridad | S23–S27 | inline | completada (sin commit) |
-| T28 | Facturación: V2 `id_pedido`, entidad `Factura` y repositorio | S29 | inline | completada (sin commit) |
-| T29 | Facturación: `WebServiceConfig`, `@EnableWs`, WSDL y `WsdlQueryFilter` | S28 | inline | completada (sin commit) |
-| T30 | Facturación: `FacturaService`, endpoint SOAP y resolución de SOAP Fault | S29, S30 | inline | completada (sin commit) |
-| T31 | Facturación: `ServiceKeyFilter` dual y reglas de `/ws/**` | S31 | inline | completada (sin commit) |
-| T32 | Facturación: 10 pruebas de endpoint + 10 de seguridad/WSDL | S28–S31 | inline | completada (sin commit) |
-| T33 | Actualizar contratos y este documento; `test-all.ps1` y reporte | S32 | inline | completada (sin commit) |
+| T23 | Pago: V2 (`id_cliente`, `ultimos4`, `clave_idempotencia`), entidad y repositorio | S24, S25 | inline | completada — `a6d41a7` |
+| T24 | Pago: DTOs, `TarjetaSimulador`, servicio con idempotencia y propiedad | S23, S25, S26 | inline | completada — `a6d41a7` |
+| T25 | Pago: controllers públicos e internos, `ApiExceptionHandler`, `ServiceKeyFilter` | S26, S27 | inline | completada — `a6d41a7` |
+| T26 | Pago: `PagoAprobadoPublisher` + NoOp y claim `idCliente` en su JWT | S27 | inline | completada — `a6d41a7` |
+| T27 | Pago: 23 pruebas de contrato, idempotencia, persistencia y seguridad | S23–S27 | inline | completada — `a6d41a7` |
+| T28 | Facturación: V2 `id_pedido`, entidad `Factura` y repositorio | S29 | inline | completada — `19c303a` |
+| T29 | Facturación: `WebServiceConfig`, `@EnableWs`, WSDL y `WsdlQueryFilter` | S28 | inline | completada — `19c303a` |
+| T30 | Facturación: `FacturaService`, endpoint SOAP y resolución de SOAP Fault | S29, S30 | inline | completada — `19c303a` |
+| T31 | Facturación: `ServiceKeyFilter` dual y reglas de `/ws/**` | S31 | inline | completada — `19c303a` |
+| T32 | Facturación: 10 pruebas de endpoint + 10 de seguridad/WSDL | S28–S31 | inline | completada — `19c303a` |
+| T33 | Actualizar contratos y este documento; `test-all.ps1` y reporte | S32 | inline | completada — `239c28d` |
+
+## Tasks de P4
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T34 | Documentar specs y tareas de P4 en este documento | S33–S42 | inline | completada |
+| T35 | Envelope + config AMQP + productor `stock.bajo` en inventario y tests | S33, S35, S41 | inline | completada — `893e515` |
+| T36 | AMQP en pago + productor `pago.aprobado` + props de test + tests | S33, S36, S41 | inline | completada — `893e515` |
+| T37 | Productor `pedido.confirmado` en pedido + tests | S33, S37, S41 | inline | completada — `893e515` |
+| T38 | Notificación: V2, entidad y repositorio | S38 | inline | completada — `90664a1` |
+| T39 | Notificación: topología, listener, DLQ/reintentos, idempotencia y tests | S34, S38, S39, S41 | inline | completada — `90664a1` |
+| T40 | Notificación: controller, seguridad JWT y tests | S40, S41 | inline | completada — `90664a1` |
+| T41 | Contratos v3, suite completa y cierre de P4 | S42 | inline | completada |
 
 ## Log
 
@@ -437,3 +463,119 @@ Riesgos/observaciones para P3–P7:
 5. La factura `RECHAZADA` también recibe `numeroFactura`; se conserva el intento. Si el negocio exige no numerar rechazos, es un cambio de una línea en `FacturaService`.
 6. Dos contextos de prueba de facturación (MOCK para `MockWebServiceClient`, `RANDOM_PORT` para HTTP real) comparten la misma base H2; Flyway ve la historia ya aplicada en el segundo arranque.
 7. Las observaciones de P1/P2 sobre `reservas.id_reserva` nullable y el publisher no-op de stock siguen vigentes para P4.
+
+### L9 — Pedido P4 (verbatim)
+
+Hola. Aprobamos la Fase P3 para commitear en bloques lógicos y avanzamos con la Fase P4 (NotificacionService y backbone de mensajería RabbitMQ) del proyecto TechRetail SOA.
+
+OBJETIVO CLARO
+Consolidar la Fase P3 en commits lógicos dentro de feature/proyecto-final e implementar de punta a punta la Fase P4: topología RabbitMQ (D8), productores AMQP reales en inventario, pago y pedido, y el consumidor + API REST de techretail-notificacion con idempotencia, manteniendo los 10 módulos en verde sin Docker.
+
+CONTEXTO Y AVANCES PREVIOS
+
+Proyecto y Stack: TechRetail SOA (Spring Boot 4.1.1, Java 21, PostgreSQL en puerto 5433, Flyway, RabbitMQ, Spring-WS, OpenTelemetry/Jaeger).
+
+Estado actual: Rama feature/proyecto-final, P1 y P2 commiteadas (da069f3), P3 completa en working tree con 255 tests en verde (10/10 módulos sin Docker).
+
+Indicaciones o restricciones clave: La suite completa (.\scripts\test-all.ps1) debe seguir pasando al 100% sin Docker (spring.rabbitmq.listener.simple.auto-startup=false en tests, health de Rabbit desactivado en perfil test, RabbitTemplate mockeado en tests de productores y pruebas directas de listeners sin broker). No hagas commits de P4 automáticamente; detente tras validar P4 para revisión.
+
+RESPUESTAS Y DECISIONES TÉCNICAS
+
+[Commits de P3]: Aprobado todo P3. Divídelo en commits lógicos en feature/proyecto-final usando Conventional Commits: (1) techretail-pago, (2) techretail-facturacion-sunat, y (3) documentación (docs/contratos/contratos-p1.md y odd/tasks/proyecto-final.md). Verifica git status limpio antes de tocar código de P4.
+
+[Resolución de observaciones de P3]:
+
+Obs 1 (0000 → APROBADO / 0001 → RECHAZADO): Aprobado mantener el contrato congelado v2.
+
+Obs 2 (wsdl4j:1.6.3): Aprobado.
+
+Obs 3 (POST /internal/pagos): Lo agregaremos en P5 para mantener D3 consistente desde Pedido.
+
+Obs 4 (GET /api/pagos/pedido/{idPedido} devuelve lista) y Obs 5 (persistir intentos de factura RECHAZADA): Aprobados tal como están.
+
+Obs 6: Reemplazamos los publishers NoOp de inventario y pago ahora en P4; reservas.id_reserva sigue nullable.
+
+[Topología y formato de eventos (D8)]:
+
+Exchange topic techretail.eventos (durable).
+
+Colas durables: techretail.notificaciones (bindings pedido.confirmado, pago.aprobado) y techretail.alertas (binding stock.bajo).
+
+Dead-letter exchange + DLQ techretail.dlq enlazadas a ambas colas.
+
+Envelope JSON estándar (eventId, tipo, version, timestamp, payload), mensajes persistentes y serialización JSON explícita para evitar conflictos Jackson 2/3 en Spring Boot 4.1.1.
+
+[Idempotencia en Notificación]: Agrega migración V2 en techretail-notificacion con evento_id único; si llega un evento ya procesado, ignóralo limpiamente (sin relanzar excepción hacia la DLQ).
+
+INSTRUCCIONES Y REGLAS DE EJECUCIÓN
+
+Revisa docs/contratos/contratos-p1.md, la migración V1 de notificacion, y los publishers NoOp de inventario y pago antes de escribir código.
+
+Paso 1: Realiza los commits lógicos de P3 y repórtame los hashes generados.
+
+Paso 2: Configura AMQP y productores reales con serialización JSON explícita en:
+
+techretail-inventario: reemplaza NoOpStockBajoPublisher por implementación RabbitMQ (stock.bajo).
+
+techretail-pago: agrega spring-boot-starter-amqp (asegurando management.health.rabbit.enabled=false en application-test.properties) y reemplaza NoOpPagoAprobadoPublisher por implementación RabbitMQ (pago.aprobado).
+
+techretail-pedido: crea la configuración AMQP + PedidoConfirmadoPublisher (pedido.confirmado) listo para ser invocado desde la saga en P5.
+
+Agrega tests unitarios verificando que cada productor publica al exchange, routing key y envelope JSON esperados usando RabbitTemplate mockeado.
+
+Paso 3: Implementa techretail-notificacion completo: topología declarativa (exchange, colas, bindings y DLQ), migración V2 con evento_id único, entidad, repositorio, servicio, @RabbitListener para techretail.notificaciones y techretail.alertas con idempotencia, endpoints REST GET /api/notificaciones y GET /api/notificaciones/{id} con seguridad JWT alineada al contrato, y tests de listener (persistencia de los 3 eventos, duplicado ignorado por evento_id, payload inválido), controller y seguridad sin broker.
+
+Paso 4: Actualiza odd/tasks/proyecto-final.md (y contratos-p1.md si requiere precisión), ejecuta .\scripts\test-all.ps1 confirmando 10/10 módulos en verde sin Docker, y detente sin commitear P4 entregándome los hashes de P3, resumen de cambios, conteo consolidado de tests y cualquier riesgo u observación.
+
+Por favor, confirma que leíste la estructura y el contexto, y dame un resumen breve del plan de trabajo antes de empezar.
+
+### L10 — Consolidación de P3 y ejecución/cierre de P4
+
+**P3 consolidado en Git primero.** Antes de iniciar P4, el árbol de P3 quedó commiteado en 3 bloques lógicos sobre `feature/proyecto-final`:
+
+| Commit | Contenido |
+| --- | --- |
+| `a6d41a7` | `feat(pago)`: simulador determinista con idempotencia, propiedad por `idCliente` y `/internal/pagos/**` |
+| `19c303a` | `feat(facturacion)`: endpoint SOAP contract-first con mock SUNAT, WSDL y `ServiceKeyFilter` dual |
+| `239c28d` | `docs(contracts)`: registro de entrega P3 en contratos y este documento |
+
+**Productores AMQP implementados (S33, S35–S37).**
+
+- **Sobre y serialización común.** `EventoEnvelope` (`{eventId, tipo, version=1, timestamp, payload}`) y `AmqpEventosConfig` con `TopicExchange("techretail.eventos", true, false)` + `JacksonJsonMessageConverter` (Jackson 3) y `DefaultJacksonJavaTypeMapper`. Mensajes publicados con `MessageDeliveryMode.PERSISTENT` y `content-type: application/json`.
+- **Inventario (`stock.bajo`).** `RabbitStockBajoPublisher` reemplaza a `NoOpStockBajoPublisher` (eliminado); publica `{idProducto, idTienda, stockActual, stockMinimo}`.
+- **Pago (`pago.aprobado`).** `techretail-pago` agrega `spring-boot-starter-amqp` y `spring-boot-starter-amqp-test`, desactiva `auto-startup` y `management.health.rabbit` en `application-test.properties`, y reemplaza `NoOpPagoAprobadoPublisher` por `RabbitPagoAprobadoPublisher` (`{idPago, idPedido, monto, referencia, idCliente}`). `PagoControllerTests` pasa a `@MockitoBean PagoAprobadoPublisher`.
+- **Pedido (`pedido.confirmado`).** `PedidoConfirmadoPublisher` + `RabbitPedidoConfirmadoPublisher` (`{idPedido, idCliente, total, estado}`) listos para ser invocados desde la saga de P5.
+- **Pruebas de productores.** Cada módulo incorpora 2 tests unitarios con `RabbitTemplate` mockeado y verificación del JSON real emitido por Jackson 3.
+
+**Consumidor, DLQ/reintentos y API REST en `techretail-notificacion` (S34, S38–S41).**
+
+- **Esquema e idempotencia.** `V2__add_evento_id_and_correlacion.sql` agrega `evento_id` (nullable con índice único `ux_notificaciones_evento_id`), `id_cliente` (+ índice) e `id_pedido`. `NotificacionService` ignora sin excepción cualquier `eventId` ya registrado; un sobre o payload inválido lanza `EventoInvalidoException`.
+- **Topología, converter y DLQ efectiva.** `AmqpNotificacionConfig` declara `techretail.eventos`, `techretail.notificaciones` (`pedido.confirmado`, `pago.aprobado`), `techretail.alertas` (`stock.bajo`), `techretail.eventos.dlx` y `techretail.dlq`, además de `JacksonJsonMessageConverter` con `TypePrecedence.INFERRED` explícito (probado frente a un header `__TypeId__` externo de otro microservicio). En `application.properties` se fija `spring.rabbitmq.listener.simple.default-requeue-rejected=false` y reintentos acotados (`retry.enabled=true`, `retry.max-retries=2` —propiedad de Boot 4.1.1—, `initial-interval=1000ms`, `multiplier=2.0`, `max-interval=5000ms`) para evitar reencolado infinito y garantizar el envío a `techretail.dlq` en ejecución real.
+- **API REST y seguridad.** `GET /api/notificaciones` y `GET /api/notificaciones/{id}` con soporte del claim `idCliente` en `JwtClaims`/`JwtService`/`JwtAuthenticationFilter`: `ADMIN`/`EMPLEADO` ven todo; `CLIENTE` solo sus notificaciones (`403` sin claim o de otro cliente; `404` inexistente; `401` sin token).
+- **Contratos v3.** `docs/contratos/contratos-p1.md` actualizado a `v3` con el sobre de eventos RabbitMQ, topología DLX/DLQ y sección `Notificaciones`.
+
+**Verificación por módulo (sin Docker):**
+
+| Módulo | P3 | P4 |
+| --- | ---: | ---: |
+| techretail-gateway | 27 | 27 |
+| techretail-autenticacion | 40 | 40 |
+| techretail-producto | 40 | 40 |
+| techretail-monitoreo | 25 | 25 |
+| techretail-cliente | 27 | 27 |
+| techretail-pedido | 6 | **8** |
+| techretail-pago | 30 | **32** |
+| techretail-inventario | 27 | **29** |
+| techretail-notificacion | 6 | **31** |
+| techretail-facturacion-sunat | 27 | 27 |
+| **Total** | **255** | **286** |
+
+- Nuevas pruebas en P4: **31** (inventario +2, pago +2, pedido +2, notificación +25: 11 de controller, 7 de listener/idempotencia, 5 de topología/converter con `__TypeId__` externo, +1 de propiedades DLQ/retry y ajustes de seguridad).
+
+**Observaciones clave para P5 (saga de `techretail-pedido`):**
+
+1. **Ruta interna de cobro (`POST /internal/pagos`).** Según lo acordado al cerrar P3 (Obs 3), `techretail-pago` aún solo tiene lecturas en `/internal/pagos/**`; en P5 hay que exponer `POST /internal/pagos` protegido con `X-Service-Key` (aceptando `idCliente` explícito en el cuerpo interno) para no reenviar el JWT del `CLIENTE` (D3).
+2. **`idTienda` entre Pedido e Inventario.** `POST /internal/inventario/reservas` exige `idTienda` por ítem, mientras que el ejemplo de `POST /api/pedidos` en `contratos-p1.md` envía `{idProducto, cantidad}`. En P5 conviene permitir `idTienda` opcional por ítem con tienda por defecto `1` para mantener retrocompatibilidad con el contrato y soportar multi-tienda.
+3. **Datos fiscales para Facturación SOAP (`FacturaRequest`).** `techretail-facturacion-sunat` exige un `ruc` de 11 dígitos. Como un cliente en `db_cliente` puede tener `DNI` (8 dígitos), `CE` o `RUC` (11 dígitos), Pedido deberá consultar `/internal/clientes/{id}` y aplicar una regla explícita (usar el `numeroDocumento` si es `RUC` de 11 dígitos, un `ruc` enviado opcionalmente en el pedido, o omitir/usar RUC genérico de boleta/prueba según se defina al abrir P5).
+4. **Eventos adicionales reservados en el contrato.** `RabbitPedidoConfirmadoPublisher` ya está cableado para `pedido.confirmado`; si P5 emite también `pedido.creado`, `pedido.cancelado` o `factura.emitida` (D9), reutilizará el mismo `AmqpEventosConfig` y `EventoEnvelope`.
+5. **Comportamiento de pausa de contexto en Spring Test (Boot 4).** Cuando Surefire alterna entre dos contextos `@SpringBootTest` cacheados en `techretail-notificacion`, el `stop()/start()` del caché intenta arrancar los contenedores `SimpleMessageListenerContainer` aunque `auto-startup=false`; sin broker registra un `Connection refused` puntual e inocuo y termina los 31 tests en verde.

@@ -1,8 +1,10 @@
-# Contratos congelados — Fase P1 (v2, con P2 aplicada)
+# Contratos congelados — Fase P1 (v3, con P2–P4 aplicadas)
 
 Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquier cambio de forma, nombre de campo, código de estado o semántica requiere una decisión explícita y una nueva versión de este archivo.
 
 > **v2 (P2):** Cliente e Inventario se alinean con las migraciones V1 y el Avance2 (`nombres`, `tipoDocumento`, `numeroDocumento`, `ciudad`, `idTienda`). Se documentan `idCliente` en el JWT, la gestión de usuarios/roles y el contrato real de reservas.
+>
+> **v3 (P3–P4):** Se incorporan las precisiones de Pago (idempotencia, consulta por pedido y rutas internas) y Facturación SOAP (`X-Service-Key` dual en `/ws/**`), el sobre común de eventos RabbitMQ `{eventId, tipo, version, timestamp, payload}` con `TypePrecedence.INFERRED`, la topología con DLX/DLQ (`techretail.dlq`) + reintentos acotados sin reencolado infinito, y el contrato REST e idempotencia de `techretail-notificacion`.
 
 ## Convenciones comunes
 
@@ -220,7 +222,7 @@ Respuesta `201`:
 - **Consulta por pedido.** `GET /api/pagos/pedido/{idPedido}` devuelve la **lista** de intentos del pedido, del más antiguo al más nuevo (`200`), o `404` si no hay ninguno. Misma regla de propiedad que `GET /api/pagos/{id}`: dueño o `ADMIN`; otro cliente → `403`.
 - **Ruta interna.** `GET /internal/pagos/{id}` y `GET /internal/pagos/pedido/{idPedido}` exigen `X-Service-Key` y no aplican el claim `idCliente`. El gateway no enruta `/internal/**`.
 - **Roles.** `POST /api/pagos` exige `ADMIN` o `CLIENTE`; un `CLIENTE` sin claim `idCliente` recibe `403` (no puede tener pagos propios). `EMPLEADO` → `403`.
-- **Evento.** `pago.aprobado` se publica detrás de `PagoAprobadoPublisher`; en P3 la implementación por defecto es no-op hasta conectar RabbitMQ en P4.
+- **Evento.** `pago.aprobado` se publica detrás de `PagoAprobadoPublisher`; desde P4 la implementación es `RabbitPagoAprobadoPublisher` (exchange `techretail.eventos`, routing key `pago.aprobado`).
 
 ## Inventario
 
@@ -291,36 +293,80 @@ Respuesta `201`:
 - `POST /internal/inventario/reservas/{id}/confirmar` → `200`, estado `CONFIRMADO`; descuenta `stock` y `stockReservado`.
 - `POST /internal/inventario/reservas/{id}/liberar` → `200`, estado `LIBERADO`; devuelve solo `stockReservado`.
 - Confirmar/liberar dos veces es idempotente; confirmar una reserva liberada (o liberar una confirmada) → `409`; reserva inexistente → `404`.
-- Cuando `stockDisponible <= stockMinimo` se persiste una alerta `PENDIENTE` y se publica `stock.bajo` mediante `StockBajoPublisher`. En P2 la implementación por defecto es un no-op; en P4 se conecta a RabbitMQ.
+- Cuando `stockDisponible <= stockMinimo` se persiste una alerta `PENDIENTE` y se publica `stock.bajo` mediante `StockBajoPublisher`; desde P4 la implementación es `RabbitStockBajoPublisher` (exchange `techretail.eventos`, routing key `stock.bajo`).
 
 ## Eventos RabbitMQ
 
-- Exchange: `techretail.eventos` (topic, durable).
-- Envelope:
+**Contrato v3 (implementado en P4).** Reemplaza al sobre v2 `{eventoId, tipo, ocurridoEn, idPedido, idCliente, datos}`.
+
+- Exchange: `techretail.eventos` (topic, durable). Mensajes persistentes (`deliveryMode=PERSISTENT`) con `content-type: application/json`.
+- Sobre común:
 
 ```json
 {
-  "eventoId": "evt-20261121-0001",
-  "tipo": "pedido.creado",
-  "ocurridoEn": "2026-11-21T15:30:00-05:00",
-  "idPedido": 1001,
-  "idCliente": 42,
-  "datos": {
-    "total": 7000.00,
-    "estado": "PENDIENTE"
-  }
+  "eventId": "6f1c2b8e-6f5e-4f2b-9f0e-2b6c8a1d4e77",
+  "tipo": "pedido.confirmado",
+  "version": 1,
+  "timestamp": "2026-11-23T15:30:00-05:00",
+  "payload": { }
 }
 ```
 
-- Routing keys:
-  - `pedido.creado`, `pedido.confirmado`, `pedido.cancelado`
-  - `pago.aprobado`, `pago.rechazado`
-  - `inventario.reservado`, `inventario.confirmado`, `inventario.liberado`
-  - `factura.emitida`
-- Colas durables:
-  - `techretail.notificacion`: bindings `pedido.*`, `pago.*`, `inventario.*`, `factura.*`.
-  - `techretail.pedido`: bindings `pago.*`, `inventario.*`, `factura.*`.
-- Reintentos acotados; después de agotarlos, mensaje a `techretail.eventos.dlq`.
+- `eventId`: UUID generado por el productor; es la clave de idempotencia del consumidor.
+- `tipo`: routing key del evento.
+- `version`: entero; empieza en `1`.
+- `timestamp`: ISO-8601 con offset.
+- `payload`: objeto propio del evento. La conversión es explícita con `JacksonJsonMessageConverter` (Jackson 3) y `DefaultJacksonJavaTypeMapper` con `TypePrecedence.INFERRED`: cada servicio tiene sus propias clases y el consumidor usa el tipo inferido de la firma del listener, sin acoplarse al nombre de clase del productor. El sobre no depende de headers de tipo para deserializar.
+
+### Eventos implementados en P4
+
+| Routing key | Productor | Payload |
+| --- | --- | --- |
+| `pedido.confirmado` | `techretail-pedido` (`RabbitPedidoConfirmadoPublisher`) | `{idPedido, idCliente, total, estado}` |
+| `pago.aprobado` | `techretail-pago` (`RabbitPagoAprobadoPublisher`) | `{idPago, idPedido, monto, referencia, idCliente}` |
+| `stock.bajo` | `techretail-inventario` (`RabbitStockBajoPublisher`) | `{idProducto, idTienda, stockActual, stockMinimo}` |
+
+- `idCliente` en `pago.aprobado` es nullable: un pago creado por `ADMIN` no tiene cliente de negocio.
+- `pedido.confirmado` queda listo para que la saga de P5 lo invoque; en P4 no hay llamador de negocio.
+- Las routing keys `pedido.creado`, `pedido.cancelado`, `pago.rechazado`, `inventario.*` y `factura.emitida` siguen reservadas para P5.
+
+### Topología de consumo
+
+- Cola durable `techretail.notificaciones`: bindings `pedido.confirmado`, `pago.aprobado`.
+- Cola durable `techretail.alertas`: binding `stock.bajo`.
+- Ambas colas declaran `x-dead-letter-exchange=techretail.eventos.dlx` y `x-dead-letter-routing-key=techretail.dlq`. La DLX es directa y durable; la DLQ durable es `techretail.dlq`.
+- Reintentos acotados; después de agotarlos, el mensaje termina en `techretail.dlq`.
+
+## Notificaciones
+
+`techretail-notificacion` consume los eventos y persiste una fila por evento en `notificaciones` (`evento_id` único, `id_cliente`, `id_pedido`, `tipo_evento`, `canal`, `mensaje`, `estado`, `fecha_envio`).
+
+- **Idempotencia.** Si `eventId` ya existe, el evento se ignora sin excepción y sin reenvío a la DLQ.
+- **Payload inválido.** Un sobre incompleto, un payload sin campos obligatorios o un `tipo` no soportado lanza una excepción y el mensaje va a la DLQ.
+- **Canal y estado.** `canal=EVENTO`, `estado=ENVIADO`.
+
+### `GET /api/notificaciones` — autenticado
+
+- `ADMIN`/`EMPLEADO`: todas las notificaciones, más recientes primero.
+- `CLIENTE`: solo las que tienen su `idCliente`; un token sin claim `idCliente` → `403`.
+- Sin token → `401`.
+
+### `GET /api/notificaciones/{id}` — autenticado
+
+- Dueño (mismo `idCliente`) o `ADMIN`/`EMPLEADO` → `200`.
+- Otro `CLIENTE` → `403`; inexistente → `404`; `{id}` no numérico → `400`.
+
+```json
+{
+  "id": 12,
+  "tipoEvento": "pago.aprobado",
+  "canal": "EVENTO",
+  "mensaje": "Pago PAGO-501 aprobado para el pedido 1001 por 7000.00.",
+  "estado": "ENVIADO",
+  "fechaEnvio": "2026-11-23T15:31:00",
+  "idPedido": 1001
+}
+```
 
 ## Facturación SOAP
 
@@ -414,3 +460,5 @@ Respuesta `201`:
 | `/internal/**` | no | no | no | no (solo `X-Service-Key`) |
 
 En P3 se suman dos precisiones sobre esta matriz: `/ws/facturacion/**` también acepta `X-Service-Key` (identidad de servicio, pensada para Pedido en P5) y `/api/pagos/**` expone además `GET /api/pagos/pedido/{idPedido}` con la misma regla de propiedad que `GET /api/pagos/{id}`.
+
+En P4 se implementa `/api/notificaciones/**`: exige JWT, `ADMIN`/`EMPLEADO` ven todo y un `CLIENTE` solo sus filas según el claim `idCliente`; sin ese claim responde `403`. Las notificaciones de `stock.bajo` no tienen cliente y solo las ven `ADMIN`/`EMPLEADO`.
