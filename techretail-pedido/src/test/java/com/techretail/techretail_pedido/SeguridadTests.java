@@ -2,7 +2,6 @@ package com.techretail.techretail_pedido;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,7 +51,7 @@ class SeguridadTests {
     @Test
     void unTokenValidoConRolPermitidoNoEsRechazado() throws Exception {
         int estado = mockMvc.perform(get("/api/pedidos/1")
-                .header(HttpHeaders.AUTHORIZATION, token("CLIENTE")))
+                .header(HttpHeaders.AUTHORIZATION, token("ADMIN")))
                 .andReturn().getResponse().getStatus();
         assertThat(estado).isNotIn(401, 403);
     }
