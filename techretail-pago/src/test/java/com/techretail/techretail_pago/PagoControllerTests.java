@@ -282,6 +282,95 @@ class PagoControllerTests {
                 .andExpect(jsonPath("$.length()").value(1));
     }
 
+    @Test
+    void elPostInternoExigeServiceKey() throws Exception {
+        String cuerpo = """
+                {"idPedido":1030,"idCliente":42,"monto":90.00,"metodo":"TARJETA",
+                 "numeroTarjeta":"%s","titular":"MARIA FERNANDEZ","vencimiento":"12/29","cvv":"123"}
+                """.formatted(TARJETA_APROBADA);
+
+        mockMvc.perform(post("/internal/pagos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+        mockMvc.perform(post("/internal/pagos")
+                        .header("X-Service-Key", "clave-invalida")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void elPostInternoRegistraPagoConIdClienteYPreservaPropiedadYSinPan() throws Exception {
+        String cuerpo = """
+                {"idPedido":1031,"idCliente":42,"monto":150.00,"metodo":"TARJETA",
+                 "numeroTarjeta":"%s","titular":"MARIA FERNANDEZ","vencimiento":"12/29","cvv":"123"}
+                """.formatted(TARJETA_APROBADA);
+
+        String respuesta = mockMvc.perform(post("/internal/pagos")
+                        .header("X-Service-Key", serviceKey)
+                        .header("Idempotency-Key", "PEDIDO-1031")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idPedido").value(1031))
+                .andExpect(jsonPath("$.estado").value("APROBADO"))
+                .andExpect(jsonPath("$.ultimos4").value("0000"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(respuesta).doesNotContain(TARJETA_APROBADA).doesNotContain("123").doesNotContain("MARIA FERNANDEZ");
+        Long idPago = Long.valueOf(respuesta.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mockMvc.perform(get("/api/pagos/{id}", idPago)
+                        .header(HttpHeaders.AUTHORIZATION, tokenCliente(42L)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(idPago));
+
+        mockMvc.perform(get("/api/pagos/{id}", idPago)
+                        .header(HttpHeaders.AUTHORIZATION, tokenCliente(99L)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elPostInternoRespetaIdempotenciaYSimuladorRechazado() throws Exception {
+        String rechazado = """
+                {"idPedido":1032,"idCliente":42,"monto":60.00,"metodo":"TARJETA",
+                 "numeroTarjeta":"%s","titular":"MARIA FERNANDEZ","vencimiento":"12/29","cvv":"123"}
+                """.formatted(TARJETA_RECHAZADA);
+
+        mockMvc.perform(post("/internal/pagos")
+                        .header("X-Service-Key", serviceKey)
+                        .header("Idempotency-Key", "saga-1032-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rechazado))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"))
+                .andExpect(jsonPath("$.ultimos4").value("0001"));
+
+        mockMvc.perform(post("/internal/pagos")
+                        .header("X-Service-Key", serviceKey)
+                        .header("Idempotency-Key", "saga-1032-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rechazado))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("RECHAZADO"));
+
+        String otroMonto = """
+                {"idPedido":1032,"idCliente":42,"monto":75.00,"metodo":"TARJETA",
+                 "numeroTarjeta":"%s","titular":"MARIA FERNANDEZ","vencimiento":"12/29","cvv":"123"}
+                """.formatted(TARJETA_RECHAZADA);
+
+        mockMvc.perform(post("/internal/pagos")
+                        .header("X-Service-Key", serviceKey)
+                        .header("Idempotency-Key", "saga-1032-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(otroMonto))
+                .andExpect(status().isConflict());
+    }
+
     // --- Validacion -------------------------------------------------------
 
     @Test
