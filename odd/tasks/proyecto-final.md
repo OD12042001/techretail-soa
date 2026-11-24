@@ -82,6 +82,18 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S41 — Pruebas P4.** Cada productor se prueba con `RabbitTemplate` mockeado verificando exchange, routing key, envelope y persistencia. Notificación se prueba con los tres eventos, duplicado por `evento_id`, payload inválido, controller, seguridad y topología declarativa. La suite sigue sin Docker.
 - **S42 — Cierre de P4.** Se actualizan `docs/contratos/contratos-p1.md` (v3) y este documento, se ejecuta `.\scripts\test-all.ps1` y se reportan los 10 módulos, el conteo consolidado y los riesgos. **No se hacen commits de P4 en esta sesión.**
 
+## Specs de P5
+
+- **S43 — Cobro interno (`POST /internal/pagos`).** `techretail-pago` expone `POST /internal/pagos` protegido con `X-Service-Key` (`D3`), aceptando `idCliente` opcional e `Idempotency-Key` y reutilizando el simulador determinista (`D6`), `ultimos4` sin persistir PAN y la publicación de `pago.aprobado`.
+- **S44 — Esquema y entidades de Pedido.** `V2__expand_pedidos_for_saga.sql` amplía `estado` a `VARCHAR(30)`, importes a `NUMERIC(12,2)` y agrega `id_reserva`, `id_pago`, `referencia_pago`, `ultimos4_tarjeta`, `ruc_facturacion`, `numero_factura`, `clave_idempotencia` (índice único), `motivo_estado`, `fecha_actualizacion` e `id_tienda`/`nombre_producto` en `pedido_items`, compatible con PostgreSQL y H2.
+- **S45 — Clientes síncronos (OpenFeign + SOAP).** Clientes OpenFeign con timeouts acotados, `FeignErrorDecoder` e interceptor `X-Service-Key` exclusivo en rutas internas (`ClienteFeignClient`, `InventarioFeignClient`, `PagoFeignClient`) y sin credenciales en `ProductoFeignClient`. `HttpFacturacionSoapClient` envía SOAP 1.1 con `X-Service-Key` a `/ws/facturacion` y parsea con protección XXE.
+- **S46 — Cálculo con IGV incluido (`D4`) e `idTienda`.** `POST /api/pedidos` ignora precios del cliente, consulta precios vigentes en Producto, asume `idTienda=1` si se omite por ítem y calcula `total = Σ(precio × cantidad)`, `subtotal = total / 1.18` (`HALF_UP`, 2 decimales) e `igv = total - subtotal`.
+- **S47 — Saga de compra en 1 paso y compensaciones.** Secuencia: validar cliente `ACTIVO` → validar productos disponibles → persistir `PENDIENTE` y reservar stock (`409 STOCK_INSUFICIENTE` y pedido `CANCELADO` si no alcanza) → cobrar en Pago (si resulta `RECHAZADO` o falla, liberar reserva en Inventario y marcar `PAGO_RECHAZADO`) → confirmar reserva → emitir factura SOAP (si falla o devuelve `RECHAZADA`, conservar pago y stock confirmado y marcar `FACTURACION_PENDIENTE`) → en camino feliz marcar `FACTURADO` y publicar `pedido.confirmado`.
+- **S48 — Resolución de RUC para Facturación SOAP.** Usa `ruc` explícito si viene en el pedido; si no, `cliente.numeroDocumento` cuando `tipoDocumento == RUC`; si el cliente tiene `DNI` o `CE`, usa `techretail.pedido.ruc-generico` (`20000000000`, terminado en `0` para que el mock SUNAT de `S29` devuelva `EMITIDA`).
+- **S49 — Propiedad (`D5`), devolución (`D11`) y gestión de estado.** `GET /api/pedidos`, `GET /api/pedidos/{id}` y `POST /api/pedidos/{id}/devolucion` aplican propiedad por `idCliente` para `CLIENTE` y acceso completo para `ADMIN`/`EMPLEADO`. La devolución transiciona de `FACTURADO` → `DEVUELTO` (idempotente; otro estado → `409`). `PUT /api/pedidos/{id}/estado` es exclusivo `ADMIN`/`EMPLEADO`.
+- **S50 — Pruebas sin Docker.** Pruebas de `POST /internal/pagos`, cliente SOAP con `MockRestServiceServer` + XXE, interceptor/decoder Feign, camino feliz, validaciones, compensaciones de stock/pago/SOAP, devolución, persistencia SQL y matriz de roles/propiedad.
+- **S51 — Cierre de P5.** Actualizar `docs/contratos/contratos-p1.md` (v4) y este documento, ejecutar `.\scripts\test-all.ps1` (10/10 módulos sin Docker) y detenerse **sin hacer commits de P5** para revisión humana.
+
 ## Roadmap P1–P7
 
 ### P1 — Fundaciones transversales, contratos y cierre ZAP
@@ -213,7 +225,20 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 | T38 | Notificación: V2, entidad y repositorio | S38 | inline | completada — `90664a1` |
 | T39 | Notificación: topología, listener, DLQ/reintentos, idempotencia y tests | S34, S38, S39, S41 | inline | completada — `90664a1` |
 | T40 | Notificación: controller, seguridad JWT y tests | S40, S41 | inline | completada — `90664a1` |
-| T41 | Contratos v3, suite completa y cierre de P4 | S42 | inline | completada |
+| T41 | Contratos v3, suite completa y cierre de P4 | S42 | inline | completada — `a61f28e` |
+
+## Tasks de P5
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T42 | Documentar specs y tareas de P5 en este documento | S43–S51 | inline | completada (sin commit) |
+| T43 | Pago: `POST /internal/pagos` con `idCliente`, `Idempotency-Key` y tests | S43, S50 | inline | completada (sin commit) |
+| T44 | Pedido: migración `V2`, entidades `Pedido`/`PedidoItem` y repositorio | S44 | inline | completada (sin commit) |
+| T45 | Pedido: clientes OpenFeign (`X-Service-Key` + `ErrorDecoder`) y cliente SOAP | S45 | inline | completada (sin commit) |
+| T46 | Pedido: orquestador de la saga, cálculo IGV, compensaciones y RUC | S46, S47, S48 | inline | completada (sin commit) |
+| T47 | Pedido: controller REST, devolución (`DEVUELTO`), `PUT /estado` y claim `idCliente` | S49 | inline | completada (sin commit) |
+| T48 | Pedido: suite de pruebas sin Docker (SOAP, Feign, saga, SQL y propiedad) | S50 | inline | completada (sin commit) |
+| T49 | Contratos v4, `test-all.ps1` y reporte de cierre sin commits | S51 | inline | completada (sin commit) |
 
 ## Log
 
@@ -579,3 +604,54 @@ Por favor, confirma que leíste la estructura y el contexto, y dame un resumen b
 3. **Datos fiscales para Facturación SOAP (`FacturaRequest`).** `techretail-facturacion-sunat` exige un `ruc` de 11 dígitos. Como un cliente en `db_cliente` puede tener `DNI` (8 dígitos), `CE` o `RUC` (11 dígitos), Pedido deberá consultar `/internal/clientes/{id}` y aplicar una regla explícita (usar el `numeroDocumento` si es `RUC` de 11 dígitos, un `ruc` enviado opcionalmente en el pedido, o omitir/usar RUC genérico de boleta/prueba según se defina al abrir P5).
 4. **Eventos adicionales reservados en el contrato.** `RabbitPedidoConfirmadoPublisher` ya está cableado para `pedido.confirmado`; si P5 emite también `pedido.creado`, `pedido.cancelado` o `factura.emitida` (D9), reutilizará el mismo `AmqpEventosConfig` y `EventoEnvelope`.
 5. **Comportamiento de pausa de contexto en Spring Test (Boot 4).** Cuando Surefire alterna entre dos contextos `@SpringBootTest` cacheados en `techretail-notificacion`, el `stop()/start()` del caché intenta arrancar los contenedores `SimpleMessageListenerContainer` aunque `auto-startup=false`; sin broker registra un `Connection refused` puntual e inocuo y termina los 31 tests en verde.
+
+### L11 — Ejecución y cierre de P5 (`POST /internal/pagos` y saga de `techretail-pedido`)
+
+**P4 consolidado en Git primero.** Antes de arrancar P5, P4 quedó commiteado en 3 bloques lógicos sobre `feature/proyecto-final`: `893e515` (productores AMQP), `90664a1` (`techretail-notificacion` + DLQ/reintentos) y `a61f28e` (contratos v3 y este documento).
+
+**Cobro interno en `techretail-pago` (`S43`).**
+
+- `PagoInternoRequest` y `POST /internal/pagos` en `PagoInternoController`, protegidos por `ServiceKeyFilter` (`X-Service-Key`).
+- Recibe `idCliente` opcional en el cuerpo y `Idempotency-Key` en cabecera, delegando en `PagoService.registrar(...)`: preserva la propiedad del recurso (`GET /api/pagos/**`), la correlación de `pago.aprobado`, el simulador determinista (`0000` → `APROBADO`, `0001` → `RECHAZADO`) y la no persistencia de PAN/CVV.
+- 3 pruebas nuevas en `PagoControllerTests` (`32` → `35` tests en `techretail-pago`).
+
+**Orquestación, esquema y saga en `techretail-pedido` (`S44`–`S50`).**
+
+- **Esquema y persistencia.** `V2__expand_pedidos_for_saga.sql` amplía `estado` a `VARCHAR(30)` e importes a `NUMERIC(12,2)`, y añade `id_reserva`, `id_pago`, `referencia_pago`, `ultimos4_tarjeta`, `ruc_facturacion`, `numero_factura`, `clave_idempotencia` (índice único), `motivo_estado`, `fecha_actualizacion` e `id_tienda`/`nombre_producto` en `pedido_items`. `PedidoPersistenciaService` aisla cada hito en transacciones cortas para no retener conexiones JDBC durante llamadas HTTP/SOAP y garantizar que las compensaciones queden persistidas.
+- **Clientes síncronos.** `FeignIntegracionConfig` + `ClienteFeignClient`, `InventarioFeignClient` y `PagoFeignClient` con `InternalServiceFeignConfig` (`X-Service-Key` + `FeignErrorDecoder`), y `ProductoFeignClient` con `PublicServiceFeignConfig` (sin credenciales). `HttpFacturacionSoapClient` invoca `POST /ws/facturacion` con `X-Service-Key`, timeouts acotados y parser DOM protegido contra XXE.
+- **Saga en 1 paso y compensaciones (`PedidoService`).**
+  - Cálculo D4 con IGV incluido: `total = Σ(precio × cantidad)`, `subtotal = total / 1.18` (`HALF_UP`), `igv = total - subtotal`; `idTienda` por defecto `1`.
+  - Si falla reserva de stock (`409`), marca el intento `CANCELADO` y responde `409 STOCK_INSUFICIENTE` sin dejar reservas huérfanas.
+  - Si el pago devuelve `RECHAZADO` o falla la comunicación, compensa liberando la reserva (`POST /internal/inventario/reservas/{id}/liberar`) y deja el pedido en `PAGO_RECHAZADO`.
+  - Tras cobro `APROBADO`, confirma stock (`POST /internal/inventario/reservas/{id}/confirmar`) e invoca Facturación SOAP. Si falla SOAP o SUNAT rechaza el comprobante, conserva pago y stock confirmado y deja el pedido en `FACTURACION_PENDIENTE`.
+  - En camino feliz (`EMITIDA`), guarda `numeroFactura`, marca `FACTURADO` y publica `pedido.confirmado` mediante `PedidoConfirmadoPublisher`.
+- **Resolución de contradicción en el RUC genérico (`S48`).** La instrucción sugería `20000000001` para clientes `DNI`/`CE` con el objetivo explícito de que *"cualquier cliente demo complete la saga hasta la factura"*, pero el contrato congelado (`S29` / `FacturaService.mockSunat`) rechaza todo RUC terminado en `1` (`RECHAZADA`) y aprueba los terminados en `0` (`EMITIDA`). Siguiendo el precedente de P3 (`L8` Obs 1), se configuró `techretail.pedido.ruc-generico=${FACTURACION_RUC_GENERICO:20000000000}` (terminado en `0`) para que los clientes `DNI`/`CE` completen el flujo hasta `FACTURADO` en ejecución real, manteniendo `ruc` explícito o RUC terminado en `1` para provocar `RECHAZADA` → `FACTURACION_PENDIENTE`.
+- **API REST, devolución y seguridad.** `JwtClaims`/`JwtService`/`JwtAuthenticationFilter` extendidos con `idCliente`; `SecurityConfig` restringe `PUT /api/pedidos/*/estado` a `ADMIN`/`EMPLEADO`; `POST /api/pedidos/{id}/devolucion` transiciona `FACTURADO` → `DEVUELTO` de forma controlada e idempotente.
+- **Pruebas nuevas en `techretail-pedido`.** +18 pruebas (`8` → `26`): 3 de cliente SOAP + XXE (`HttpFacturacionSoapClientTests`), 2 de interceptor/decoder Feign (`FeignIntegracionTests`) y 13 escenarios integrales de saga, compensaciones, SQL directo, devolución y propiedad (`PedidoSagaControllerTests`).
+
+**Verificación por módulo (sin Docker):**
+
+| Módulo | P4 | P5 |
+| --- | ---: | ---: |
+| techretail-gateway | 27 | 27 |
+| techretail-autenticacion | 40 | 40 |
+| techretail-producto | 40 | 40 |
+| techretail-monitoreo | 25 | 25 |
+| techretail-cliente | 27 | 27 |
+| techretail-pedido | 8 | **26** |
+| techretail-pago | 32 | **35** |
+| techretail-inventario | 29 | 29 |
+| techretail-notificacion | 31 | 31 |
+| techretail-facturacion-sunat | 27 | 27 |
+| **Total** | **286** | **307** |
+
+- Nuevas pruebas en P5: **21** (pago +3, pedido +18).
+- Sin commits de P5: todos los cambios quedan en el working tree para revisión humana.
+
+**Observaciones clave para P6 (Gateway: registro UDDI, fachada JSON↔XML y colección Postman):**
+
+1. **RUC genérico `20000000000` vs `20000000001`.** Quedó configurado en `20000000000` (sobreescribible por `FACTURACION_RUC_GENERICO`) para respetar `S29` (`endsWith("1") → RECHAZADA`) y permitir que un cliente con `DNI` llegue a `FACTURADO` en pruebas E2E con Docker/Postman. Para demostrar rechazo SUNAT en Postman basta enviar `"ruc": "20000000001"` en `POST /api/pedidos`.
+2. **Reglas del Gateway sobre `/api/pedidos/**`.** Actualmente el gateway exige solo `.authenticated()` en `/api/pedidos/**` y delega el control fino a `techretail-pedido` (`PUT /api/pedidos/*/estado` ya exige `ADMIN`/`EMPLEADO` en `techretail-pedido`). En P6 conviene reflejar también `PUT /api/pedidos/*/estado → ADMIN/EMPLEADO` en `SecurityConfig` del gateway para defensa en profundidad simétrica.
+3. **Registro UDDI (`servicios_registro` en `db_esb`, D10).** El gateway usa `JdbcTemplate` (sin JPA ni R2DBC); el registro de servicios debe implementarse con `JdbcTemplate` + migración Flyway en `techretail-gateway` atendiendo localmente `/api/registro/servicios` (`GET` público, `POST`/`PUT` solo `ADMIN`).
+4. **Fachada REST JSON ↔ SOAP XML en el Gateway (si aplica en P6).** `/ws/facturacion` ya está enrutado como SOAP puro para `ADMIN`/`EMPLEADO`; si en P6 se expone una fachada JSON en el gateway (p. ej. `POST /api/facturacion`), el gateway no debe reenviarla por el filtro proxy de `/ws/**` sino traducir internamente JSON ↔ sobre SOAP hacia `SERVICIO_FACTURACION_URL` reutilizando `ADMIN`/`EMPLEADO` o `X-Service-Key`.
+5. **Visibilidad de Swagger / OpenAPI (`springdoc`).** Sigue pendiente decidir en P6 (Obs 4 de P1) si `/v3/api-docs` y `/swagger-ui/**` se abren públicamente o permanecen autenticados para la entrega final.

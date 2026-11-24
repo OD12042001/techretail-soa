@@ -1,10 +1,12 @@
-# Contratos congelados — Fase P1 (v3, con P2–P4 aplicadas)
+# Contratos congelados — Fase P1 (v4, con P2–P5 aplicadas)
 
 Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquier cambio de forma, nombre de campo, código de estado o semántica requiere una decisión explícita y una nueva versión de este archivo.
 
 > **v2 (P2):** Cliente e Inventario se alinean con las migraciones V1 y el Avance2 (`nombres`, `tipoDocumento`, `numeroDocumento`, `ciudad`, `idTienda`). Se documentan `idCliente` en el JWT, la gestión de usuarios/roles y el contrato real de reservas.
 >
 > **v3 (P3–P4):** Se incorporan las precisiones de Pago (idempotencia, consulta por pedido y rutas internas) y Facturación SOAP (`X-Service-Key` dual en `/ws/**`), el sobre común de eventos RabbitMQ `{eventId, tipo, version, timestamp, payload}` con `TypePrecedence.INFERRED`, la topología con DLX/DLQ (`techretail.dlq`) + reintentos acotados sin reencolado infinito, y el contrato REST e idempotencia de `techretail-notificacion`.
+>
+> **v4 (P5):** Se cierra el contrato definitivo de `techretail-pedido` (saga síncrona en un solo paso, cálculo con IGV incluido, compensaciones, correlación de referencias, devolución a `DEVUELTO` y actualización administrativa de estado) y se incorpora `POST /internal/pagos` en `techretail-pago`.
 
 ## Convenciones comunes
 
@@ -134,52 +136,77 @@ Lista las cuentas sin exponer el hash de la contraseña:
 
 ## Pedido
 
-### `POST /api/pedidos` — autenticado
+### `POST /api/pedidos` — autenticado (saga completa en 1 paso)
 
 ```json
 {
   "items": [
-    { "idProducto": 10, "cantidad": 2 },
+    { "idProducto": 10, "idTienda": 1, "cantidad": 2 },
     { "idProducto": 15, "cantidad": 1 }
   ],
-  "metodoPago": "TARJETA"
+  "metodoPago": "TARJETA",
+  "ruc": "20555666770",
+  "numeroTarjeta": "4111111111110000",
+  "marca": "VISA",
+  "cuotas": 1
 }
 ```
 
-- Para CLIENTE, `idCliente` se obtiene del JWT. Para ADMIN/EMPLEADO se puede enviar `idCliente` explícito.
-- El servidor consulta Producto y calcula los importes. El cliente no envía precios, subtotales ni totales.
-- Los precios de Producto incluyen IGV. Cálculo:
+- **Identidad y propiedad (D5):** para `CLIENTE`, `idCliente` se toma estrictamente del claim JWT `idCliente` (sin claim → `403`; enviar un `idCliente` ajeno → `403`). Para `ADMIN`/`EMPLEADO`, `idCliente` es obligatorio en el cuerpo (`400` si se omite).
+- **`idTienda` opcional:** si un ítem omite `idTienda`, se asume la tienda por defecto `1`.
+- **Datos de tarjeta (D6):** se aceptan en la raíz (`numeroTarjeta`, `marca`, `cuotas`, `titular`, `vencimiento`, `cvv`) o agrupados en `"pago": { ... }`. `titular` usa el nombre del cliente si no se envía; `vencimiento` (`12/29`) y `cvv` (`123`) tienen valores por defecto de simulación si se omiten. **Nunca** se persisten ni se devuelven `numeroTarjeta`, `cvv` ni `titular` en `db_pedido`.
+- **Cálculo oficial con IGV incluido (D4):** el servidor consulta `GET /api/productos/{id}` y calcula:
   - `total = Σ(precioUnitario × cantidad)`
-  - `baseImponible = total / 1.18` (2 decimales, HALF_UP)
-  - `igv = total − baseImponible`
-- Respuesta `201`:
+  - `subtotal` (`baseImponible`) `= total / 1.18` (2 decimales, `HALF_UP`)
+  - `igv = total − subtotal`
+- **Secuencia de la saga y compensaciones (D2, D3, D9):**
+  1. Valida cliente existente (`404` si no existe) y `ACTIVO` (`409` si `INACTIVO`) vía `GET /internal/clientes/{id}`.
+  2. Valida productos existentes (`404`) y disponibles (`409 PRODUCTO_NO_DISPONIBLE`) vía `GET /api/productos/{id}`.
+  3. Persiste el pedido en `PENDIENTE` y reserva stock vía `POST /internal/inventario/reservas`. Si no hay stock, marca el intento como `CANCELADO` y devuelve **`409`** con `STOCK_INSUFICIENTE` sin dejar reservas huérfanas.
+  4. Procesa el cobro vía `POST /internal/pagos` (`X-Service-Key` + `Idempotency-Key`). Si el pago resulta `RECHAZADO` o falla la llamada, **compensa liberando la reserva** (`POST /internal/inventario/reservas/{id}/liberar`) y persiste el pedido en `PAGO_RECHAZADO`.
+  5. Confirma el stock reservado (`POST /internal/inventario/reservas/{id}/confirmar`).
+  6. Resuelve el RUC de 11 dígitos (`ruc` explícito del pedido → `cliente.numeroDocumento` cuando `tipoDocumento == RUC` → RUC genérico configurable `techretail.pedido.ruc-generico=20000000000` para clientes `DNI`/`CE`, terminado en `0` para que el mock SUNAT de `S29` emita `EMITIDA` y no `RECHAZADA`) e invoca `POST /ws/facturacion` con `X-Service-Key`. Si falla SOAP o SUNAT rechaza el comprobante, **no** se revierte pago ni stock y el pedido queda en `FACTURACION_PENDIENTE`.
+  7. En camino feliz (`EMITIDA`), guarda `numeroFactura`, marca `FACTURADO` y publica `pedido.confirmado` (`{idPedido, idCliente, total, estado}`).
+- **Idempotencia:** cabecera opcional `Idempotency-Key`; repetirla para el mismo cliente devuelve el pedido existente con `200` sin reejecutar la saga (`409` si pertenece a otro cliente).
+- Respuesta `201` (`200` en replay idempotente):
 
 ```json
 {
   "id": 1001,
   "idCliente": 42,
-  "estado": "PENDIENTE",
+  "idTienda": 1,
+  "estado": "FACTURADO",
+  "metodoPago": "TARJETA",
   "items": [
     {
       "idProducto": 10,
+      "idTienda": 1,
       "nombre": "Laptop Pro",
       "cantidad": 2,
       "precioUnitario": 3500.00,
       "subtotal": 7000.00
     }
   ],
+  "subtotal": 5932.20,
   "baseImponible": 5932.20,
   "igv": 1067.80,
   "total": 7000.00,
-  "fechaCreacion": "2026-11-21T15:30:00"
+  "idReserva": 9001,
+  "idPago": 501,
+  "referenciaPago": "PAGO-501",
+  "ultimos4": "0000",
+  "rucFacturacion": "20000000000",
+  "numeroFactura": "F001-00000001",
+  "motivoEstado": null,
+  "fechaCreacion": "2026-11-23T23:20:00"
 }
 ```
 
-- Estados: `PENDIENTE`, `CONFIRMADO`, `PAGADO`, `FACTURADO`, `CANCELADO`, `ERROR`.
-- `GET /api/pedidos/{id}`: dueño o ADMIN/EMPLEADO.
-- `GET /api/pedidos`: CLIENTE ve solo los suyos; ADMIN/EMPLEADO ven todos.
-- `POST /api/pedidos/{id}/cancelar`: dueño o ADMIN; solo desde `PENDIENTE` o `CONFIRMADO`; si no, `409`.
-- `Idempotency-Key` es opcional; si se repite, devuelve el mismo pedido.
+- **Catálogo de estados:** `PENDIENTE`, `CONFIRMADO`, `PAGADO`, `PAGO_RECHAZADO`, `FACTURACION_PENDIENTE`, `FACTURADO`, `CANCELADO`, `DEVUELTO`.
+- `GET /api/pedidos`: `CLIENTE` ve solo los suyos (`idCliente`); `ADMIN`/`EMPLEADO` ven todos.
+- `GET /api/pedidos/{id}`: dueño o `ADMIN`/`EMPLEADO` (`403` ajeno; `404` inexistente).
+- `POST /api/pedidos/{id}/devolucion` (Proceso 2 mínimo, D11): dueño o `ADMIN`/`EMPLEADO`, cuerpo opcional `{"motivo": "..."}`. Transiciona de `FACTURADO` → `DEVUELTO` (`200`, idempotente si ya está `DEVUELTO`; cualquier otro estado → `409`).
+- `PUT /api/pedidos/{id}/estado`: exclusivo `ADMIN`/`EMPLEADO` (`CLIENTE` → `403`), cuerpo `{"estado": "...", "motivo": "...", "numeroFactura": "..."}` validado contra el catálogo (`400` si el estado no existe).
 
 ## Pago
 
@@ -214,13 +241,13 @@ Respuesta `201`:
 - Regla determinística del simulador: tarjeta terminada en `0000` → `APROBADO`; terminada en `0001` → `RECHAZADO`; cualquier otra → `APROBADO`.
 - `numeroTarjeta`, `cvv` y `titular` nunca se persisten ni se devuelven. Solo se guarda `ultimos4`.
 - `GET /api/pagos/{id}`: dueño o ADMIN.
-- Un pago `RECHAZADO` deja el pedido en `PENDIENTE` y publica `pago.rechazado`.
+- Cuando la compra pasa por la saga de Pedido, un pago `RECHAZADO` libera la reserva de stock y deja el pedido en `PAGO_RECHAZADO`.
 
-**Precisión P3 (implementado).**
+**Precisión P3 y P5 (implementado).**
 
 - **Idempotencia.** La clave es la cabecera opcional `Idempotency-Key`; si no viene, se usa `PEDIDO-<idPedido>`. Repetir la clave con el mismo `idPedido` y el mismo `monto` devuelve el pago ya registrado con **`200`** y el mismo cuerpo (no vuelve a cobrar). La misma clave con otro pedido u otro monto → **`409`**. Además, un pedido nunca acumula dos pagos `APROBADO`: un segundo intento que aprobaría devuelve el aprobado existente con `200`. Un pago `RECHAZADO` sí admite un nuevo intento enviando otra clave.
 - **Consulta por pedido.** `GET /api/pagos/pedido/{idPedido}` devuelve la **lista** de intentos del pedido, del más antiguo al más nuevo (`200`), o `404` si no hay ninguno. Misma regla de propiedad que `GET /api/pagos/{id}`: dueño o `ADMIN`; otro cliente → `403`.
-- **Ruta interna.** `GET /internal/pagos/{id}` y `GET /internal/pagos/pedido/{idPedido}` exigen `X-Service-Key` y no aplican el claim `idCliente`. El gateway no enruta `/internal/**`.
+- **Rutas internas (D3).** `POST /internal/pagos`, `GET /internal/pagos/{id}` y `GET /internal/pagos/pedido/{idPedido}` exigen `X-Service-Key` y no aplican el claim `idCliente`. `POST /internal/pagos` acepta además `"idCliente"` opcional en el cuerpo y la cabecera `Idempotency-Key` para preservar la propiedad del pago y la correlación de `pago.aprobado` cuando invoca `techretail-pedido`. El gateway no enruta `/internal/**`.
 - **Roles.** `POST /api/pagos` exige `ADMIN` o `CLIENTE`; un `CLIENTE` sin claim `idCliente` recibe `403` (no puede tener pagos propios). `EMPLEADO` → `403`.
 - **Evento.** `pago.aprobado` se publica detrás de `PagoAprobadoPublisher`; desde P4 la implementación es `RabbitPagoAprobadoPublisher` (exchange `techretail.eventos`, routing key `pago.aprobado`).
 
