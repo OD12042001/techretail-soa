@@ -2,7 +2,6 @@ package com.techretail.techretail_notificacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -51,8 +50,10 @@ class SeguridadTests {
 
     @Test
     void unTokenValidoConRolPermitidoNoEsRechazado() throws Exception {
+        // ADMIN es privilegiado: el controlador responde 404 (no hay fila) en vez
+        // de exigir el claim idCliente.
         int estado = mockMvc.perform(get("/api/notificaciones/1")
-                .header(HttpHeaders.AUTHORIZATION, token("CLIENTE")))
+                .header(HttpHeaders.AUTHORIZATION, token("ADMIN")))
                 .andReturn().getResponse().getStatus();
         assertThat(estado).isNotIn(401, 403);
     }

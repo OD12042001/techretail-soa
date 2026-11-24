@@ -27,6 +27,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Claim {@code idCliente} expuesto al controlador para validar propiedad. */
+    public static final String ATRIBUTO_ID_CLIENTE = "techretail.idCliente";
+
     private static final String PREFIJO_BEARER = "Bearer ";
     private static final String MOTIVO_FORMATO = "esquema de Authorization no soportado";
     private static final String MOTIVO_INVALIDO = "token invalido o expirado";
@@ -72,6 +75,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 new UsernamePasswordAuthenticationToken(portador.usuario(), null, autoridades);
         autenticacion.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         SecurityContextHolder.getContext().setAuthentication(autenticacion);
+        request.setAttribute(ATRIBUTO_ID_CLIENTE, portador.idCliente());
 
 
         chain.doFilter(request, response);

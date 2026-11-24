@@ -73,12 +73,18 @@ public class JwtService {
                 idUsuario = numero.longValue();
             }
 
-            return Optional.of(new TokenValidado(usuario, rol.get(), idUsuario));
+            Long idCliente = null;
+            Object idClienteClaim = claims.get(JwtClaims.ID_CLIENTE);
+            if (idClienteClaim instanceof Number numero) {
+                idCliente = numero.longValue();
+            }
+
+            return Optional.of(new TokenValidado(usuario, rol.get(), idUsuario, idCliente));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }
     }
 
-    public record TokenValidado(String usuario, Rol rol, Long idUsuario) {
+    public record TokenValidado(String usuario, Rol rol, Long idUsuario, Long idCliente) {
     }
 }
