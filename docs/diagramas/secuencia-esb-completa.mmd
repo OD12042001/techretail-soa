@@ -1,0 +1,74 @@
+sequenceDiagram
+    autonumber
+    actor C as Cliente / Postman
+    participant G as BUS / Gateway :8090
+    participant AUTH as Autenticacion :8088
+    participant CLI as Cliente :8081
+    participant PROD as Producto :8082
+    participant PED as Pedido :8083
+    participant INV as Inventario :8085
+    participant PAGO as Pago :8084
+    participant FACT as Facturacion SUNAT :8087
+    participant MQ as RabbitMQ
+    participant NOTI as Notificacion :8086
+    participant DBE as db_esb
+    participant JAE as Jaeger
+
+    C->>G: POST /api/auth/login {usuario, password}
+    G->>AUTH: Reenvia login + traceparent
+    AUTH->>AUTH: Verifica BCrypt y firma JWT HS256
+    AUTH-->>G: 200 {token, rol, expiraEn}
+    G--)DBE: INSERT auditoria (asincrono)
+    G-->>C: 200 Bearer token
+
+    C->>G: POST /api/pedidos + Bearer + Idempotency-Key
+    G->>G: JwtAuthenticationFilter valida firma, exp y rol
+    G--)DBE: INSERT auditoria de la peticion
+    G->>PED: Enruta /api/pedidos
+    PED->>CLI: GET /internal/clientes/{id} + X-Service-Key
+    CLI-->>PED: Cliente ACTIVO
+    PED->>PROD: GET /api/productos/{id}
+    PROD-->>PED: Precio y disponibilidad
+    PED->>PED: Calcula subtotal, IGV 18% y total
+    PED->>PED: Persiste pedido PENDIENTE
+    PED->>INV: POST /internal/inventario/reservas + X-Service-Key
+    INV->>INV: Reserva atomica (stock >= cantidad)
+    INV-->>PED: idReserva y estado RESERVADO
+
+    PED->>PAGO: POST /internal/pagos + X-Service-Key + Idempotency-Key
+    PAGO->>PAGO: Simulador: 0000 APROBADO / 0001 RECHAZADO
+    PAGO-->>PED: PagoResponse {estado, id, ultimos4}
+
+    alt Pago RECHAZADO
+        PED->>INV: POST /internal/inventario/reservas/{id}/liberar
+        INV-->>PED: Reserva liberada
+        PED->>PED: Marca PAGO_RECHAZADO
+        PED-->>G: 201 PedidoResponse
+        G--)DBE: INSERT auditoria 201
+        G-->>C: 201 {estado: PAGO_RECHAZADO}
+    else Pago APROBADO
+        PED->>INV: POST /internal/inventario/reservas/{id}/confirmar
+        INV->>INV: Descuenta stock y libera reserva
+        INV-->>PED: Reserva confirmada
+        PED->>FACT: POST /ws/facturacion (SOAP 1.1) + X-Service-Key
+        FACT->>FACT: Mock SUNAT: RUC termina en 0 EMITIDA / 1 RECHAZADA
+        FACT-->>PED: FacturaResponse {numeroFactura, estado}
+
+        alt SUNAT RECHAZADA
+            PED->>PED: Marca FACTURACION_PENDIENTE
+            PED-->>G: 201 PedidoResponse
+            G--)DBE: INSERT auditoria 201
+            G-->>C: 201 {estado: FACTURACION_PENDIENTE}
+        else Factura EMITIDA
+            PED->>PED: Marca FACTURADO
+            PED-)MQ: Publica pedido.confirmado
+            MQ-)NOTI: Entrega en cola techretail.notificaciones
+            NOTI->>NOTI: Persiste notificacion ENVIADO
+            PED-->>G: 201 PedidoResponse
+            G--)DBE: INSERT auditoria 201
+            G-->>C: 201 {estado: FACTURADO, numeroFactura}
+        end
+    end
+
+    Note over G,JAE: Cada salto propaga traceparent W3C. Los spans se exportan por OTLP/HTTP a Jaeger
+    Note over INV,NOTI: La alerta stock.bajo viaja por techretail.alertas y se persiste como notificacion

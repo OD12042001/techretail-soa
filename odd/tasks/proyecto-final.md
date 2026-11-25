@@ -104,6 +104,16 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S57 — Pruebas sin Docker.** Pruebas de UDDI (`JdbcTemplate`/H2, roles, `X-Service-Key`, `409`, `400`, `404`), fachada SOAP (`MockRestServiceServer` + stub HTTP embebido), reescritura real de `Location` sobre proxy y `GET` vs `POST` en `/v3/api-docs`.
 - **S58 — Cierre de P6.** Actualizar `docs/contratos/contratos-p1.md` (v5) y este documento, ejecutar `.\scripts\test-all.ps1` (10/10 módulos sin Docker) y detenerse **sin hacer commits de P6**; la colección Postman, E2E con Docker y ZAP quedan reservados para P7.
 
+## Specs de P7A
+
+- **S59 — Higiene de seguridad en los 10 servicios stateless.** Excluir `org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration` en las 10 clases `*Application` para suprimir el usuario/password generado por Spring Boot al arrancar. No se agrega `UserDetailsService` ni `AuthenticationManager`; la matriz 401/403 y los tests de seguridad deben permanecer intactos.
+- **S60 — Scripts de arranque y parada de los 10 servicios.** `scripts/start-all.ps1` y `scripts/stop-all.ps1` con heap acotado `-Xmx224m`, `-Build` opcional, empaquetado automático si falta el `.jar`, `-StartInfra` opcional, logs y PIDs en `logs/run`, health-check de `/actuator/health` por servicio, parada por PID con `taskkill /T /F` y `-StopInfra` opcional. P7B debe poder arrancar todo con un solo comando.
+- **S61 — Colección Postman final v2.1.0.** `docs/postman_collection/techretail-final.json` con 10 servicios, roles `ADMIN`/`EMPLEADO`/`CLIENTE`/sin token, saga completa (feliz, stock insuficiente, pago rechazado, rechazo SUNAT y devolución), fachada `/api/facturacion/boletas`, SOAP directo `/ws/facturacion`, UDDI, notificaciones, monitoreo, auditoría y hardening. JSON válido, aserciones y variables encadenadas; no sobrescribe `techretail-avance3.json` ni `techretail-completa.json`.
+- **S62 — OpenAPI del borde actualizado.** `docs/zap/openapi-gateway.yaml` versión 2.0.0 con los 10 servicios, UDDI, fachada JSON-SOAP, SOAP directo, monitoreo, auditoría y health. Debe validar sin errores en Redocly; los warnings de `localhost`, licencia y operaciones públicas sin `4xx` se aceptan como decisiones de alcance.
+- **S63 — WSDL fiel en `docs/wsdl/facturacion.wsdl`.** Capturado del endpoint real `/ws/facturacion.wsdl` con perfil `test` (H2, sin Docker), con el XSD embebido (`FacturaRequest`/`FacturaResponse`) y `soap:address` ajustado a `http://localhost:8087/ws/facturacion`. Se corrige la declaración XML y el comentario del XSD para evitar mojibake en el WSDL generado; el test temporal de captura se elimina.
+- **S64 — Diagramas de proceso y comparativa.** `docs/diagramas/proceso-compra.mmd|png`, `proceso-devolucion.mmd|png`, `proceso-stock-bajo.mmd|png`, `as-is-vs-to-be.mmd|png`, `secuencia-esb-completa.mmd|png` y actualización de `orquestacion-componentes.mmd|png` a los 10 servicios, UDDI, fachada, RabbitMQ, Jaeger y una base de datos por servicio.
+- **S65 — Cierre P7A sin Docker.** Actualizar este documento, ejecutar `.\scripts\test-all.ps1` sin Docker, confirmar 10/10 módulos y 321 tests, reportar los hashes de P6 y detenerse **sin commitear P7A**. Docker, ZAP, E2E y el informe final quedan para P7B.
+
 ## Roadmap P1–P7
 
 ### P1 — Fundaciones transversales, contratos y cierre ZAP
@@ -254,12 +264,25 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 
 | ID | Tarea | Specs | Ruta | Estado |
 | --- | --- | --- | --- | --- |
-| T50 | Documentar specs y tareas de P6 en este documento | S52–S58 | inline | completada (sin commit) |
-| T51 | Gateway: migración `V2` + seed de 10 servicios, repositorio `JdbcTemplate`, servicio y controller UDDI + tests | S52, S53, S57 | inline | completada (sin commit) |
-| T52 | Gateway: fachada `POST /api/facturacion/boletas` (JSON ↔ SOAP 1.1 sin XXE) + tests con stub HTTP | S54, S57 | inline | completada (sin commit) |
-| T53 | Gateway: simetría `PUT /api/pedidos/*/estado`, `LocationRewriteFilter`, `/ws/facturacion.wsdl` y CORP + tests | S55, S57 | inline | completada (sin commit) |
-| T54 | Servicios REST: apertura pública `GET` de `/v3/api-docs/**` y `/swagger-ui/**` + prueba | S56, S57 | inline | completada (sin commit) |
-| T55 | Contratos v5, `test-all.ps1` y reporte de cierre sin commits | S58 | inline | completada (sin commit) |
+| T50 | Documentar specs y tareas de P6 en este documento | S52–S58 | inline | completada — `111f66f` |
+| T51 | Gateway: migración `V2` + seed de 10 servicios, repositorio `JdbcTemplate`, servicio y controller UDDI + tests | S52, S53, S57 | inline | completada — `3021b39` |
+| T52 | Gateway: fachada `POST /api/facturacion/boletas` (JSON ↔ SOAP 1.1 sin XXE) + tests con stub HTTP | S54, S57 | inline | completada — `3021b39` |
+| T53 | Gateway: simetría `PUT /api/pedidos/*/estado`, `LocationRewriteFilter`, `/ws/facturacion.wsdl` y CORP + tests | S55, S57 | inline | completada — `3021b39` |
+| T54 | Servicios REST: apertura pública `GET` de `/v3/api-docs/**` y `/swagger-ui/**` + prueba | S56, S57 | inline | completada — `56b6870` |
+| T55 | Contratos v5, `test-all.ps1` y reporte de cierre sin commits | S58 | inline | completada — `111f66f` |
+
+## Tasks de P7A
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T56 | Excluir `UserDetailsServiceAutoConfiguration` en las 10 clases `*Application` y validar seguridad | S59 | inline | completada (sin commit) |
+| T57 | `scripts/start-all.ps1` y `scripts/stop-all.ps1` con heap, `-Build`, health-check y PIDs | S60 | inline | completada (sin commit) |
+| T58 | Generar `docs/postman_collection/techretail-final.json` v2.1.0 y validar JSON/estructura | S61 | inline | completada (sin commit) |
+| T59 | Actualizar `docs/zap/openapi-gateway.yaml` a los 10 servicios, UDDI y fachada | S62 | inline | completada (sin commit) |
+| T60 | Capturar WSDL real, ajustar `soap:address`, guardar `docs/wsdl/facturacion.wsdl` y eliminar test temporal | S63 | inline | completada (sin commit) |
+| T61 | Crear diagramas de compra, devolución, stock bajo, As-Is/To-Be y secuencia ESB; actualizar componentes | S64 | inline | completada (sin commit) |
+| T62 | Actualizar este documento y ejecutar `.\scripts\test-all.ps1` sin Docker | S65 | inline | completada (sin commit) |
+| T63 | Reportar hashes de P6, artefactos y conteo de tests; no commitear P7A | S65 | inline | completada (sin commit) |
 
 ## Log
 
@@ -725,4 +748,24 @@ Por favor, confirma que leíste la estructura y el contexto, y dame un resumen b
 2. **Higiene transversal menor (Obs 1 de P1):** excluir `UserDetailsServiceAutoConfiguration` en los módulos stateless para suprimir el password generado en consola al arrancar.
 3. **Pruebas E2E con Docker real:** levantar `postgres`, `rabbitmq` y `jaeger`, verificar que `techretail-monitoreo` sondee en `UP` los servicios, ejecutar el flujo completo de compra por el Gateway (`:8090` → Auth → Cliente → Producto → Inventario → Pedido → Pago → Facturación SOAP → evento RabbitMQ → Notificación + Auditoría + UDDI + fachada `/api/facturacion/boletas`) y verificar trazas distribuidas en Jaeger (`:16686`).
 4. **Colección Postman final y artefactos WSDL/XSD (`docs/`):** publicar la colección Postman ejecutable con variables/tests automatizados para todos los roles y flujos (feliz, compensaciones, UDDI, fachada SOAP, auditoría y monitoreo) y verificar copia actualizada de `docs/wsdl`.
-5. **Reescaneo OWASP ZAP y checklist final de entrega:** correr ZAP contra el Gateway `:8090` confirmando 0 alertas altas/medias (`CORP`, `Location` reescrita, `400`/`409` sin fugas, Swagger no expuesto en el borde) y cerrar el documento final del proyecto.
+5. **Reescaneo OWASP ZAP y checklist final de entrega:** correr ZAP contra el Gateway `:8090` confirmando 0 alertas altas/medios (`CORP`, `Location` reescrita, `400`/`409` sin fugas, Swagger no expuesto en el borde) y cerrar el documento final del proyecto.
+
+### L13 — Consolidación de P6 y ejecución/cierre de P7A (entregables sin Docker)
+
+**P6 consolidado en Git primero.** Los cambios de P6 se separaron en 3 commits lógicos sobre `feature/proyecto-final`:
+
+| Commit | Contenido |
+| --- | --- |
+| `3021b39` | `feat(gateway)`: registro UDDI sobre `JdbcTemplate`, fachada `POST /api/facturacion/boletas` y `LocationRewriteFilter` |
+| `56b6870` | `feat(seguridad)`: apertura pública `GET` de Swagger y OpenAPI en los 6 servicios REST con `springdoc` |
+| `111f66f` | `docs(contracts)`: contratos v5 y cierre `L12` de P6 |
+
+**Entregables y ajustes completados en P7A (en working tree, sin commits):**
+
+- **Higiene de auto-configuración (`S59`).** Las 10 clases `*Application` excluyen `org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration` (paquete modular de Spring Boot 4.1.1), suprimiendo la generación innecesaria de credenciales en memoria en consola sin alterar la matriz JWT/CORP/401/403.
+- **Scripts de orquestación local (`S60`).** `scripts/start-all.ps1` y `scripts/stop-all.ps1` con heap configurable (`-Xmx224m`, `-XX:MaxMetaspaceSize=192m`), `-Build` o empaquetado automático si falta el `.jar`, `-StartInfra`/`-StopInfra` con `Push-Location` a la raíz, orden de arranque que inicia `techretail-gateway` antes de `techretail-monitoreo` (evitando falsos `DOWN` en el primer sondeo), verificación de `ProcessName -like 'java*'` sobre `logs/run/*.pid`, sondeo de `/actuator/health` en `8081`–`8090` y parada limpia de árbol de procesos (`taskkill /T /F`).
+- **Colección Postman final (`S61`).** `docs/postman_collection/techretail-final.json` (v2.1.0, 13 carpetas `00`–`12`, 91 requests y 39 variables encadenadas) cubriendo los 10 servicios, los 3 roles + sin token, saga completa como `ADMIN` con `idCliente` explícito (camino feliz + espera de notificación RabbitMQ, `409 STOCK_INSUFICIENTE`, `PAGO_RECHAZADO`, `FACTURACION_PENDIENTE`, `DEVUELTO`), propiedad/403 de `CLIENTE` (con nota SQL opcional para vincular `cliente@techretail.pe`), fachada `/api/facturacion/boletas`, SOAP `/ws/facturacion`, UDDI, monitoreo, auditoría y hardening. `techretail-avance3.json` y `techretail-completa.json` permanecen intactos.
+- **OpenAPI del borde para ZAP (`S62`).** `docs/zap/openapi-gateway.yaml` (OpenAPI 3.0.3 v2.0.0, 28 rutas / 40 operaciones) alineado con `EstadoPedido` y `canal=EVENTO`, validado sin errores con `@redocly/cli`.
+- **Contrato WSDL capturado (`S63`).** `docs/wsdl/facturacion.wsdl` generado desde el endpoint real en perfil `test` con `soap:address` apuntando a `http://localhost:8087/ws/facturacion` y `facturacion.xsd` normalizado en UTF-8 sin mojibake (sin dejar ningún test temporal).
+- **Diagramas de arquitectura y procesos (`S64`).** 5 diagramas nuevos (`proceso-compra`, `proceso-devolucion` con rama `409` terminal corregida, `proceso-stock-bajo`, `as-is-vs-to-be`, `secuencia-esb-completa`) + actualización de `orquestacion-componentes` (`pago.aprobado`, `/api/usuarios/**`, DLQ y distinción Feign público vs `X-Service-Key`), todos renderizados a PNG de alta resolución con `@mermaid-js/mermaid-cli`.
+- **Gate maestro sin Docker (`S65`).** `.\scripts\test-all.ps1` ejecutado sobre los 10 módulos: **10/10 OK, 321 tests, 0 fallos, 0 errores, 0 omitidos**. Sin commits de P7A; listo para revisión e inicio de P7B con Docker.

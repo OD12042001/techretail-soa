@@ -1,0 +1,39 @@
+flowchart TD
+    subgraph INV["Inventario :8085"]
+        S1["Reserva o ajuste de stock"]
+        S2{"stock disponible <= stock minimo?"}
+        S3["Persiste alerta PENDIENTE<br/>tabla alertas"]
+        S4["Publica stock.bajo<br/>exchange techretail.eventos"]
+        S5["GET /api/inventario/alertas"]
+    end
+
+    subgraph MQ["RabbitMQ"]
+        Q1[("cola techretail.alertas<br/>DLQ techretail.dlq")]
+    end
+
+    subgraph NOTI["Notificacion :8086"]
+        N1["@RabbitListener consume stock.bajo"]
+        N2["Persiste notificacion ENVIADO"]
+        N3["GET /api/notificaciones"]
+    end
+
+    subgraph USERS["ADMIN / EMPLEADO"]
+        U1["Consulta alertas de inventario"]
+        U2["Consulta notificaciones"]
+    end
+
+    subgraph FUTURO["Fuera del alcance implementado (fase futura)"]
+        F1["Pedido automatico al proveedor"]
+        F2["Pago B2B"]
+    end
+
+    S1 --> S2
+    S2 -->|"no"| S1
+    S2 -->|"si"| S3 --> S4 --> Q1 --> N1 --> N2 --> N3 --> U2
+    S3 --> S5 --> U1
+    S4 -.->|"fase futura"| F1 --> F2
+
+    classDef ok fill:#d4edda,stroke:#28a745,color:#155724;
+    classDef warn fill:#fff3cd,stroke:#ffc107,color:#856404;
+    class S3,S4,N1,N2 ok;
+    class S2 warn;

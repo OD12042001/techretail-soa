@@ -1,39 +1,68 @@
-flowchart LR
-    C["Cliente REST (Postman)"]
-
-    subgraph BUS["BUS / Gateway - techretail-gateway :8090"]
-        AU["AuditFilter: registra toda peticion"]
-        F["JwtAuthenticationFilter: valida firma, exp y rol"]
-        R["Rutas Spring Cloud Gateway WebMVC"]
+flowchart TB
+    subgraph CANALES["Canales"]
+        direction LR
+        C1["Clientes<br/>Postman / frontends"]
+        C2["ADMIN / EMPLEADO<br/>operacion y soporte"]
     end
 
-    AUTH["Autenticacion :8088 - emite JWT"]
-    PROD["Producto :8082 - revalida JWT"]
-    MON["Monitoreo :8089 - revalida JWT"]
-    SCAF["6 servicios en andamiaje :8081, :8083 a :8087"]
+    subgraph BUS["BUS / Gateway :8090"]
+        direction LR
+        G1["JwtAuthenticationFilter<br/>firma, exp y rol"]
+        G2["AuditFilter + AuditPublisher<br/>auditoria asincrona"]
+        G5["Rutas Spring Cloud Gateway WebMVC"]
+        G3["Registro UDDI<br/>/api/registro/servicios"]
+        G4["Fachada JSON-SOAP<br/>/api/facturacion/boletas"]
+        G1 --> G2 --> G5
+    end
 
-    DBA[("db_autenticacion")]
-    DBP[("db_producto")]
-    DBM[("db_monitoreo")]
-    DBE[("db_esb")]
-    JAE["Jaeger :16686 - trazas OTLP"]
+    subgraph SERVICIOS["10 microservicios autonomos, una base por servicio"]
+        direction TB
+        AUTH["Autenticacion :8088"] --> DBA[("db_autenticacion")]
+        CLI["Cliente :8081"] --> DBC[("db_cliente")]
+        PROD["Producto :8082"] --> DBP[("db_producto")]
+        PED["Pedido :8083"] --> DBD[("db_pedido")]
+        PAGO["Pago :8084"] --> DBPA[("db_pago")]
+        INV["Inventario :8085"] --> DBI[("db_inventario")]
+        NOTI["Notificacion :8086"] --> DBN[("db_notificacion")]
+        FACT["Facturacion SUNAT :8087"] --> DBF[("db_facturacion")]
+        MON["Monitoreo :8089"] --> DBM[("db_monitoreo")]
+    end
 
-    C -->|"HTTP + Bearer JWT"| AU
-    AU --> F
-    F --> R
-    R -->|"/api/auth/**"| AUTH
-    R -->|"/api/productos/**"| PROD
-    R -->|"/api/monitoreo/**"| MON
-    AU -.->|"INSERT asincrono"| DBE
-    F -->|"/api/auditoria/** local: SELECT"| DBE
+    DBE[("db_esb<br/>auditoria_logs + servicios_registro")]
+    MQ[("RabbitMQ<br/>exchange techretail.eventos<br/>colas notificaciones, alertas y DLQ")]
+    JAE["Jaeger :16686<br/>trazas OTLP"]
+    HEALTH["Monitoreo consulta<br/>/actuator/health de los otros 9 servicios cada 30 s"]
+    FEIGN["Llamadas sincronas de Pedido:<br/>Feign + X-Service-Key -> Cliente, Inventario, Pago<br/>Feign GET publico -> Producto | SOAP + X-Service-Key -> Facturacion"]
+    TRACE["Todos los servicios exportan spans OTLP<br/>y propagan traceparent W3C"]
 
-    AUTH --> DBA
-    PROD --> DBP
-    MON --> DBM
+    C1 --> G1
+    C2 --> G1
+    G5 -->|"/api/auth/** y /api/usuarios/**"| AUTH
+    G5 -->|"/api/clientes/**"| CLI
+    G5 -->|"/api/productos/**"| PROD
+    G5 -->|"/api/pedidos/**"| PED
+    G5 -->|"/api/pagos/**"| PAGO
+    G5 -->|"/api/inventario/**"| INV
+    G5 -->|"/api/notificaciones/**"| NOTI
+    G5 -->|"/ws/facturacion/**"| FACT
+    G5 -->|"/api/monitoreo/**"| MON
+    G3 --> DBE
+    G4 -->|"SOAP + X-Service-Key"| FACT
+    G2 -.->|"INSERT asincrono"| DBE
+    PED -.-> FEIGN
+    PED -.->|"pedido.confirmado"| MQ
+    PAGO -.->|"pago.aprobado"| MQ
+    INV -.->|"stock.bajo"| MQ
+    MQ -.->|"consume"| NOTI
+    MON -.-> HEALTH
+    G5 -.-> TRACE
+    TRACE -.-> JAE
 
-    MON -.->|"GET /actuator/health cada 30 s"| AUTH
-    MON -.->|"sondeo"| PROD
-    MON -.->|"sondeo"| BUS
-    MON -.->|"sondeo: DOWN hasta implementarse"| SCAF
-
-    BUS -.->|"spans OTLP, traceparent W3C"| JAE
+    classDef bus fill:#cce5ff,stroke:#004085,color:#004085;
+    classDef svc fill:#d4edda,stroke:#28a745,color:#155724;
+    classDef db fill:#e2e3e5,stroke:#383d41,color:#383d41;
+    classDef note fill:#fff3cd,stroke:#ffc107,color:#856404;
+    class G1,G2,G3,G4,G5 bus;
+    class AUTH,CLI,PROD,PED,PAGO,INV,NOTI,FACT,MON svc;
+    class DBA,DBC,DBP,DBD,DBPA,DBI,DBN,DBF,DBM,DBE db;
+    class HEALTH,FEIGN,TRACE note;
