@@ -1,9 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
            targetNamespace="http://techretail.com/facturacion"
            xmlns:fac="http://techretail.com/facturacion"
            elementFormDefault="qualified">
 
-    <!-- Petición SOAP: FacturaRequest -->
+    <!-- Peticion SOAP: FacturaRequest -->
     <xs:element name="FacturaRequest">
         <xs:complexType>
             <xs:sequence>
