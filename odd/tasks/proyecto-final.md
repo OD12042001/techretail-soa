@@ -5,7 +5,7 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - Rama de trabajo: `feature/proyecto-final` (creada con los cuatro commits de P1).
 - Estrategia de entrega: fases P1 → P7, con commits por unidad de trabajo y PR encadenados si el diff supera ~400 líneas.
 - Runner único: `.\scripts\test-all.ps1` (Maven Wrapper por módulo, perfil `test`, H2 en memoria, sin Docker).
-- Regla de esta sesión: P1 ya está commiteada; ejecutar P2 completo, actualizar este documento y detenerse sin commits de P2 para revisión humana.
+- Estado actual: Fases **P1 → P7B completadas al 100 %** en `feature/proyecto-final` (**321** tests automatizados sin Docker, **92** requests / **179** aserciones Newman E2E, **10/10** servicios reportando trazas en Jaeger y **0** alertas High/Medium/Low en OWASP ZAP).
 
 ## Decisiones congeladas (D1–D14)
 
@@ -113,6 +113,14 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S63 — WSDL fiel en `docs/wsdl/facturacion.wsdl`.** Capturado del endpoint real `/ws/facturacion.wsdl` con perfil `test` (H2, sin Docker), con el XSD embebido (`FacturaRequest`/`FacturaResponse`) y `soap:address` ajustado a `http://localhost:8087/ws/facturacion`. Se corrige la declaración XML y el comentario del XSD para evitar mojibake en el WSDL generado; el test temporal de captura se elimina.
 - **S64 — Diagramas de proceso y comparativa.** `docs/diagramas/proceso-compra.mmd|png`, `proceso-devolucion.mmd|png`, `proceso-stock-bajo.mmd|png`, `as-is-vs-to-be.mmd|png`, `secuencia-esb-completa.mmd|png` y actualización de `orquestacion-componentes.mmd|png` a los 10 servicios, UDDI, fachada, RabbitMQ, Jaeger y una base de datos por servicio.
 - **S65 — Cierre P7A sin Docker.** Actualizar este documento, ejecutar `.\scripts\test-all.ps1` sin Docker, confirmar 10/10 módulos y 321 tests, reportar los hashes de P6 y detenerse **sin commitear P7A**. Docker, ZAP, E2E y el informe final quedan para P7B.
+
+## Specs de P7B
+
+- **S66 — Consolidación Git de P7A y normalización de Newman.** Separar P7A en 3 commits lógicos (`chore(seguridad)`, `feat(ops)`, `docs(diagramas)`) tras garantizar que la colección `docs/postman_collection/techretail-final.json` registre la totalidad de sus validaciones dentro de bloques `pm.test(...)` y verifique el cuerpo JSON real de `POST /api/clientes` (`201 Created`).
+- **S67 — Validación E2E en vivo con Docker, Newman y Jaeger.** Levantar `postgres`, `rabbitmq`, `jaeger` y los 10 servicios Java con `start-all.ps1`, ejecutar `techretail-final.json` con Newman (`0` fallos en requests y aserciones) y comprobar en `GET http://localhost:16686/api/services` que los 10 servicios reportan trazas OpenTelemetry.
+- **S68 — Reescaneo activo OWASP ZAP y cierre de hallazgos.** Ejecutar `docs/zap/run-zap-scan.ps1` contra el Gateway `:8090` con el contrato `openapi-gateway.yaml` v2.0.0, verificando `0` alertas High, `0` Medium y `0` Low (`exit code 0`), y conservar los reportes reales en `docs/zap/reports/zap-report.{html,md,json,pdf}`.
+- **S69 — Entregables académicos de Semana 18.** Redactar `docs/Informe_Final_TechRetail_SOA.md` y `docs/presentacion_final.md` (Marp `16:9`) con rutas relativas `diagramas/*.png`, métricas reales verificadas, comparativa As-Is/To-Be, procesos BPM/SOA, comparativa ZAP Avance 3 vs. Entrega Final y matriz de cumplimiento del sílabo, preservando intactos los documentos históricos de Avance 3.
+- **S70 — Sincronización documental raíz y cierre Git en `feature/proyecto-final`.** Actualizar `README.md` y esta bitácora al estado final de los 10 servicios, consolidar P7B en commits lógicos con árbol de trabajo limpio y entregar los comandos exactos de exportación (`marp-cli` / `pandoc`) y de merge a `main`.
 
 ## Roadmap P1–P7
 
@@ -275,14 +283,24 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 
 | ID | Tarea | Specs | Ruta | Estado |
 | --- | --- | --- | --- | --- |
-| T56 | Excluir `UserDetailsServiceAutoConfiguration` en las 10 clases `*Application` y validar seguridad | S59 | inline | completada (sin commit) |
-| T57 | `scripts/start-all.ps1` y `scripts/stop-all.ps1` con heap, `-Build`, health-check y PIDs | S60 | inline | completada (sin commit) |
-| T58 | Generar `docs/postman_collection/techretail-final.json` v2.1.0 y validar JSON/estructura | S61 | inline | completada (sin commit) |
-| T59 | Actualizar `docs/zap/openapi-gateway.yaml` a los 10 servicios, UDDI y fachada | S62 | inline | completada (sin commit) |
-| T60 | Capturar WSDL real, ajustar `soap:address`, guardar `docs/wsdl/facturacion.wsdl` y eliminar test temporal | S63 | inline | completada (sin commit) |
-| T61 | Crear diagramas de compra, devolución, stock bajo, As-Is/To-Be y secuencia ESB; actualizar componentes | S64 | inline | completada (sin commit) |
-| T62 | Actualizar este documento y ejecutar `.\scripts\test-all.ps1` sin Docker | S65 | inline | completada (sin commit) |
-| T63 | Reportar hashes de P6, artefactos y conteo de tests; no commitear P7A | S65 | inline | completada (sin commit) |
+| T56 | Excluir `UserDetailsServiceAutoConfiguration` en las 10 clases `*Application` y validar seguridad | S59 | inline | completada — `3aec3e3` |
+| T57 | `scripts/start-all.ps1` y `scripts/stop-all.ps1` con heap, `-Build`, health-check y PIDs | S60 | inline | completada — `4f06adf` |
+| T58 | Generar `docs/postman_collection/techretail-final.json` v2.1.0 y validar JSON/estructura | S61 | inline | completada — `4f06adf` |
+| T59 | Actualizar `docs/zap/openapi-gateway.yaml` a los 10 servicios, UDDI y fachada | S62 | inline | completada — `4f06adf` |
+| T60 | Capturar WSDL real, ajustar `soap:address`, guardar `docs/wsdl/facturacion.wsdl` y eliminar test temporal | S63 | inline | completada — `3aec3e3`, `4f06adf` |
+| T61 | Crear diagramas de compra, devolución, stock bajo, As-Is/To-Be y secuencia ESB; actualizar componentes | S64 | inline | completada — `51745ad` |
+| T62 | Actualizar este documento y ejecutar `.\scripts\test-all.ps1` sin Docker | S65 | inline | completada — `51745ad` |
+| T63 | Reportar hashes de P6, artefactos y conteo de tests | S65 | inline | completada — `51745ad` |
+
+## Tasks de P7B
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T64 | Envolver las 179 aserciones de `techretail-final.json` en `pm.test(...)` y consolidar P7A en 3 commits | S66 | inline | completada — `3aec3e3`, `4f06adf`, `51745ad` |
+| T65 | Validación E2E en vivo con Docker: Newman (92 requests / 179 assertions) y Jaeger (10/10 servicios) | S67 | inline | completada |
+| T66 | Reescaneo OWASP ZAP contra `:8090` (133 URLs, `120 PASS`, `0` alertas High/Medium/Low) y reportes en `docs/zap/reports/` | S68 | inline | completada — `889a713` |
+| T67 | Redactar `docs/Informe_Final_TechRetail_SOA.md` y `docs/presentacion_final.md` (Marp 14 slides) | S69 | inline | completada |
+| T68 | Actualizar `README.md` y esta bitácora, y cerrar P7B en commits lógicos con working tree limpio | S70 | inline | completada |
 
 ## Log
 
@@ -769,3 +787,30 @@ Por favor, confirma que leíste la estructura y el contexto, y dame un resumen b
 - **Contrato WSDL capturado (`S63`).** `docs/wsdl/facturacion.wsdl` generado desde el endpoint real en perfil `test` con `soap:address` apuntando a `http://localhost:8087/ws/facturacion` y `facturacion.xsd` normalizado en UTF-8 sin mojibake (sin dejar ningún test temporal).
 - **Diagramas de arquitectura y procesos (`S64`).** 5 diagramas nuevos (`proceso-compra`, `proceso-devolucion` con rama `409` terminal corregida, `proceso-stock-bajo`, `as-is-vs-to-be`, `secuencia-esb-completa`) + actualización de `orquestacion-componentes` (`pago.aprobado`, `/api/usuarios/**`, DLQ y distinción Feign público vs `X-Service-Key`), todos renderizados a PNG de alta resolución con `@mermaid-js/mermaid-cli`.
 - **Gate maestro sin Docker (`S65`).** `.\scripts\test-all.ps1` ejecutado sobre los 10 módulos: **10/10 OK, 321 tests, 0 fallos, 0 errores, 0 omitidos**. Sin commits de P7A; listo para revisión e inicio de P7B con Docker.
+
+### L14 — Validación en vivo con Docker (Newman, Jaeger, OWASP ZAP) y cierre final P7B
+
+**P7A consolidada en 3 commits lógicos sobre `feature/proyecto-final`:**
+
+| Commit | Contenido |
+| --- | --- |
+| `3aec3e3` | `chore(seguridad): exclude UserDetailsServiceAutoConfiguration and normalize XSD` |
+| `4f06adf` | `feat(ops): add startup scripts, final Postman collection, OpenAPI and WSDL` (con las 179 aserciones `pm.test(...)`) |
+| `51745ad` | `docs(diagramas): add SOA process diagrams and record P7A delivery` |
+
+**Resultados verificados en la corrida en vivo de P7B (10 microservicios + PostgreSQL + RabbitMQ + Jaeger):**
+
+1. **Suite unitaria/integración sin Docker (`.\scripts\test-all.ps1`):** **10/10 módulos OK**, **321 tests** (`0` fallos, `0` errores, `0` omitidos).
+2. **Suite E2E Newman (`docs/postman_collection/techretail-final.json`):** `1` iteración (`0` fallos), **92 peticiones HTTP** (`91` ítems + `1` sub-petición de sondeo asíncrono, `0` fallos), `91` test-scripts (`0` fallos), `8` prerequest-scripts (`0` fallos), **179 aserciones (`0` fallos)** en `28.8 s` (tiempo medio `79 ms`, mín `3 ms`, máx `1619 ms`, datos recibidos `479.37 kB`).
+3. **Trazabilidad distribuida OpenTelemetry (`GET http://localhost:16686/api/services`):** **`total: 10` servicios** registrando spans correlacionados en Jaeger.
+4. **Auditoría DAST OWASP ZAP 2.17.0 (`.\docs\zap\run-zap-scan.ps1` contra `:8090`):**
+   - `44` URLs importadas desde `openapi-gateway.yaml` v2.0.0 y **`133` URLs totales** analizadas (`219` endpoints evaluados).
+   - Resumen CLI: **`PASS: 120 | FAIL-NEW: 0 | FAIL-INPROG: 0 | WARN-NEW: 0 | WARN-INPROG: 0 | INFO: 0 | IGNORE: 0`** (`exit code 0`).
+   - Resumen del reporte (`docs/zap/reports/zap-report.{html,md,json,pdf}`): **`0 High`, `0 Medium`, `0 Low`, `3 Informational`** (`100000` respuestas `4xx` esperadas ante fuzzing, `10049` contenido no cacheable por `Cache-Control: no-store` intencional de Spring Security y `90030` detección del WSDL autenticado `/ws/facturacion.wsdl`). El 100 % de las alertas `Low` del Avance 3 (`500` por duplicados/bytes nulos en Producto y ausencia de `Cross-Origin-Resource-Policy`) quedó erradicado.
+
+**Entregables finales generados y sincronizados en P7B:**
+
+- `docs/Informe_Final_TechRetail_SOA.md` — Informe académico completo de Semana 18 (10 secciones, diagramas embebidos con rutas relativas `diagramas/*.png`, comparativa ZAP y matriz del sílabo).
+- `docs/presentacion_final.md` — Presentación ejecutiva Marp `16:9` de 14 diapositivas lista para exportar a PDF/PPTX.
+- `README.md` — Documentación raíz actualizada al estado final de los 10 servicios implementados, variables de entorno completas, scripts `start-all`/`stop-all`/`test-all` y comandos de validación E2E.
+- Archivos históricos de Avance 3 (`Avance3_TechRetail_SOA.md`, `presentacion_avance3.md`, `techretail-avance3.json`, `techretail-completa.json`) conservados intactos; servicios Java y contenedores Docker detenidos limpiamente (`stop-all.ps1 -StopInfra`).

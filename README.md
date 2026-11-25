@@ -1,74 +1,73 @@
 # TechRetail SOA
 
-Plataforma de comercio electrónico de **TechRetail S.A.** construida con una **Arquitectura Orientada a Servicios (SOA)**: diez microservicios Spring Boot independientes, un BUS de servicios (gateway) como único punto de entrada, trazabilidad distribuida con OpenTelemetry y Jaeger, mensajería asíncrona con RabbitMQ y una base de datos PostgreSQL por servicio (*Database per Service*).
+Plataforma de comercio electrónico y gestión omnicanal de **TechRetail S.A.** construida con una **Arquitectura Orientada a Servicios (SOA)**: **diez módulos Spring Boot 4.1.1 independientes** (9 servicios de dominio/utilidad + 1 Enterprise Service Bus / API Gateway), interoperabilidad heterogénea (**REST/JSON**, **SOAP 1.1 Contract-First** con XSD/WSDL, **fachada mediadora JSON ↔ XML** y **mensajería asíncrona RabbitMQ con DLQ**), catálogo de servicios **UDDI**, seguridad **Zero Trust** (JWT HS256 + `X-Service-Key`), trazabilidad distribuida con **OpenTelemetry / Jaeger** y aislamiento estricto de datos (*Database per Service* sobre PostgreSQL + Flyway).
 
-Proyecto académico del curso de Arquitectura Orientada al Servicio.
+Proyecto académico del curso **Arquitectura Orientada al Servicio (`100000SI84`)**.
 
 > [!TIP]
-> **¿Nuevo en el proyecto?** Empieza por la [**Guía de Proyecto (`docs/Guia_Proyecto.md`)**](docs/Guia_Proyecto.md): explica qué hace cada servicio, cómo encender todo paso a paso y en qué orden leer el código. Para el mapa formal de arquitectura, puertos, esquemas y contratos, consulta el [**Documento Técnico (`docs/Documento_Tecnico.md`)**](docs/Documento_Tecnico.md).
+> **Puntos de entrada recomendados:**
+> - [**Informe Final del Proyecto (`docs/Informe_Final_TechRetail_SOA.md`)**](docs/Informe_Final_TechRetail_SOA.md) y [**Presentación Final Marp (`docs/presentacion_final.md`)**](docs/presentacion_final.md) — Entregables integrales de cierre (Semana 18) con arquitectura, procesos BPM/SOA, matriz de pruebas y auditoría OWASP ZAP.
+> - [**Contratos Congelados v5 (`docs/contratos/contratos-p1.md`)**](docs/contratos/contratos-p1.md) — Especificación exacta de DTOs, cabeceras, eventos RabbitMQ, WSDL/SOAP, UDDI y códigos de error.
+> - [**Guía de Proyecto (`docs/Guia_Proyecto.md`)**](docs/Guia_Proyecto.md) y [**Documento Técnico (`docs/Documento_Tecnico.md`)**](docs/Documento_Tecnico.md) — Guía didáctica de arranque y referencia de arquitectura base.
 
-## Estado del proyecto
+## Estado del proyecto (Entrega Final — 100 % completado)
 
-La **Fase P0** está completada con **4 microservicios funcionales** y **127 pruebas automatizadas en verde** (115 en los servicios funcionales + 12 de contexto en los módulos en andamiaje):
+Las fases **P0 a P7B** están finalizadas y verificadas tanto en aislamiento (sin Docker) como en vivo sobre infraestructura contenerizada:
 
-| Fase / Bloque | Contenido | Estado |
+| Dimensión | Resultado verificado | Estado |
 |---|---|---|
-| Base e infraestructura | Los 10 módulos arrancan con configuración válida; PostgreSQL (`:5433`), RabbitMQ y Jaeger en Docker Compose | Completa |
-| Autenticación y BUS | Registro, login, emisión y validación de JWT con roles (`ADMIN`, `EMPLEADO`, `CLIENTE`) y enrutamiento en `techretail-gateway` | Completa |
-| Auditoría y monitoreo | Auditoría asíncrona en `db_esb`, sondas periódicas de salud en `techretail-monitoreo` y trazas OpenTelemetry hacia Jaeger | Completa |
-| Servicios de negocio | `techretail-producto` implementado (catálogo y categorías con seed inicial); los 6 servicios restantes en andamiaje | En curso |
+| **Módulos SOA** | **10 / 10 servicios implementados** y operativos (`8081`–`8090`), 10 bases PostgreSQL con Flyway (`ddl-auto=validate`) | Completo |
+| **Pruebas unitarias e integración** | **321 tests en verde** (`0` fallos, `0` errores, `0` omitidos) ejecutables 100 % sin Docker (`.\scripts\test-all.ps1`) | Completo |
+| **Pruebas E2E en vivo (Newman)** | **92 peticiones HTTP / 179 aserciones en verde** (`0` fallos, promedio `79 ms`) con `techretail-final.json` | Completo |
+| **Observabilidad distribuida** | **10 / 10 servicios** exportando trazas OTLP a **Jaeger** + sondeos activos en `techretail-monitoreo` + logs rotados | Completo |
+| **Seguridad DAST (OWASP ZAP 2.17.0)** | **0 High · 0 Medium · 0 Low** (`120 PASS`, `exit code 0` sobre `133` URLs escaneadas contra `:8090`) | Completo |
 
-## Módulos
+## Módulos del ecosistema
 
-Cada carpeta es un proyecto Maven **independiente** con su propio `mvnw`. No hay POM raíz ni reactor.
+Cada carpeta es un proyecto Maven **autónomo** con su propio `mvnw` (sin reactor padre ni librería compartida):
 
-| Módulo | Puerto | Base de datos | Estado | Notas |
-|---|---|---|---|---|
-| `techretail-cliente` | 8081 | `db_cliente` | Andamiaje | |
-| `techretail-producto` | 8082 | `db_producto` | **Implementado** | Catálogo y categorías: lectura pública, escritura solo `ADMIN` |
-| `techretail-pedido` | 8083 | `db_pedido` | Andamiaje | AMQP + OpenFeign |
-| `techretail-pago` | 8084 | `db_pago` | Andamiaje | |
-| `techretail-inventario` | 8085 | `db_inventario` | Andamiaje | AMQP |
-| `techretail-notificacion` | 8086 | `db_notificacion` | Andamiaje | AMQP |
-| `techretail-facturacion-sunat` | 8087 | `db_facturacion` | Andamiaje | SOAP contract-first (WSDL/XSD) |
-| `techretail-autenticacion` | 8088 | `db_autenticacion` | **Implementado** | Registro, login, emisión de JWT y usuarios de demostración |
-| `techretail-monitoreo` | 8089 | `db_monitoreo` | **Implementado** | Sondeos periódicos de salud, JWT propio |
-| `techretail-gateway` | 8090 | `db_esb` | **Implementado** | BUS: enrutamiento, JWT y auditoría asíncrona |
+| Módulo | Puerto | Base de datos | Rol SOA | Capacidades implementadas |
+|---|---:|---|---|---|
+| `techretail-cliente` | 8081 | `db_cliente` | Entidad | CRUD de clientes, unicidad DNI/email (`409`), baja lógica, *ownership* `idCliente` y `/internal/clientes/{id}` |
+| `techretail-producto` | 8082 | `db_producto` | Entidad | Catálogo y categorías (`GET` público, escritura `ADMIN`), rechazo `0x00` y `CORP: same-origin` |
+| `techretail-pedido` | 8083 | `db_pedido` | Proceso (Saga) | Orquestación de compra (OpenFeign + SOAP), cálculo IGV incluido, compensaciones, devolución y evento `pedido.confirmado` |
+| `techretail-pago` | 8084 | `db_pago` | Tarea | Simulador determinista sin persistir PAN/CVV (`ultimos4`), `Idempotency-Key`, `/internal/pagos` y evento `pago.aprobado` |
+| `techretail-inventario` | 8085 | `db_inventario` | Entidad | Stock multi-tienda, reserva/confirmación/liberación atómica (`409` sin sobreventa) y evento `stock.bajo` |
+| `techretail-notificacion` | 8086 | `db_notificacion` | Utilidad | Consumidor RabbitMQ (`notificaciones` y `alertas`), DLQ `techretail.dlq`, idempotencia por `evento_id` y consultas REST |
+| `techretail-facturacion-sunat` | 8087 | `db_facturacion` | Tarea (SOAP) | Servicio **SOAP 1.1 Contract-First** (`facturacion.xsd` / WSDL, JAXB `3.1.0`), mock determinista SUNAT y correlación `idPedido` |
+| `techretail-autenticacion` | 8088 | `db_autenticacion` | Utilidad | Registro, login BCrypt, emisión JWT HS256 (con claim `idCliente`), usuarios demo y gestión `/api/usuarios` (`ADMIN`) |
+| `techretail-monitoreo` | 8089 | `db_monitoreo` | Utilidad | Sondas periódicas `/actuator/health` hacia los otros 9 servicios y API de estado/historial |
+| `techretail-gateway` | 8090 | `db_esb` | ESB / BUS | Enrutamiento central, JWT, auditoría asíncrona, registro **UDDI** (`/api/registro/servicios`), fachada **JSON ↔ SOAP** (`/api/facturacion/boletas`) y `LocationRewriteFilter` |
 
-Todo el tráfico externo entra por el gateway (`http://localhost:8090`).
+Todo el tráfico externo de clientes ingresa exclusivamente por el Gateway (`http://localhost:8090`).
 
 ## Tecnologías
 
-- **Java 21** y **Spring Boot 4.1.1** (starters modulares, p. ej. `spring-boot-starter-webmvc`)
-- **Spring Cloud Gateway Server WebMVC** (el gateway es servlet, no reactivo)
-- **Spring Security** con **JWT** (HS256, `jjwt` 0.11.5), sin sesión y sin HTTP Basic
-- **Spring Data JPA** / **JdbcTemplate**, **Bean Validation**
-- **PostgreSQL 16** en ejecución normal (puerto **5433** en el host); **H2** en memoria (modo PostgreSQL) en las pruebas
-- **Flyway** para el esquema (Hibernate solo valida: `ddl-auto=validate`)
-- **OpenTelemetry** (`spring-boot-starter-opentelemetry`, Micrometer Tracing + OTLP) y **Jaeger** 1.62.0 para trazas distribuidas
-- **RabbitMQ** (mensajería asíncrona) y **OpenFeign** (llamadas síncronas)
-- **Spring-WS** + JAXB (facturación SOAP), **springdoc-openapi** 3.1.0
-- **Maven** (wrapper `mvnw` en cada módulo), **Docker Compose** para la infraestructura
-- Pruebas con **JUnit 5**, **MockMvc** y **Mockito**, desarrolladas con TDD
+- **Java 21** y **Spring Boot 4.1.1** (starters modulares `spring-boot-starter-webmvc`, `spring-boot-starter-*-test`)
+- **Spring Cloud 2025.1.3**: **Gateway Server WebMVC** (servlet) y **OpenFeign 5.0.3** (clientes declarativos con timeouts y `ErrorDecoder`)
+- **Spring-WS** + **JAXB 3.1.0** (`jaxb2-maven-plugin`) para facturación electrónica **SOAP 1.1 Contract-First**
+- **RabbitMQ 3.13** con topic exchange durable `techretail.eventos`, *Dead-Letter Queue* (`techretail.dlq`), reintentos acotados y **Jackson 3** (`JacksonJsonMessageConverter` con `TypePrecedence.INFERRED`)
+- **Spring Security** stateless con **JWT HS256** (`jjwt` 0.11.5) para tráfico humano y cabecera **`X-Service-Key`** en tiempo constante para tráfico interno (`/internal/**`)
+- **Spring Data JPA**, **JdbcTemplate** (en el ESB) y **Bean Validation**
+- **PostgreSQL 16** en ejecución real (`localhost:5433`) y **H2** en memoria (`MODE=PostgreSQL`) en el perfil `test`
+- **Flyway** para versionamiento de esquemas (`spring.jpa.hibernate.ddl-auto=validate` en los servicios JPA)
+- **OpenTelemetry** (Micrometer Tracing + OTLP HTTP) y **Jaeger 1.62.0** para trazabilidad distribuida
+- **springdoc-openapi 3.1.0** en los servicios de dominio REST
+- **JUnit 5**, **MockMvc**, **Mockito**, **MockWebServiceClient**, **MockRestServiceServer**, **Newman** y **OWASP ZAP**
 
 ## Prerrequisitos
 
-| Herramienta | Versión | Para qué |
+| Herramienta | Versión | Uso |
 |---|---|---|
-| JDK | 21 | Compilar y ejecutar |
-| Docker y Docker Compose | recientes | PostgreSQL, RabbitMQ, Jaeger y pgAdmin |
-| Git | cualquiera | Clonar el repositorio |
+| JDK | 21 | Compilar y ejecutar los 10 módulos (cada uno incluye `mvnw` / `mvnw.cmd`) |
+| Docker y Docker Compose | recientes | PostgreSQL, RabbitMQ, Jaeger, pgAdmin y escaneo OWASP ZAP |
+| Node.js (`npx`) | 18+ (opcional) | Ejecutar la colección E2E con Newman o regenerar diagramas/slides |
+| Git | cualquiera | Control de versiones |
 
-No necesitas instalar Maven: cada módulo incluye `mvnw` / `mvnw.cmd`. Las pruebas **no** requieren Docker ni base de datos (usan H2).
+> [!NOTE]
+> La suite completa de **321 pruebas automatizadas (`.\scripts\test-all.ps1`) no requiere Docker** ni servicios levantados.
 
-## Clonar el repositorio
-
-```powershell
-git clone https://github.com/OD12042001/techretail-soa.git
-cd techretail-soa
-```
-
-## Infraestructura local
+## Infraestructura local (Docker Compose)
 
 Desde la raíz del repositorio:
 
@@ -76,51 +75,45 @@ Desde la raíz del repositorio:
 docker compose up -d postgres rabbitmq jaeger
 ```
 
-| Servicio | URL / puerto en el host | Credenciales |
+| Contenedor / Servicio | URL / Puerto en el host | Credenciales de desarrollo |
 |---|---|---|
-| PostgreSQL | `localhost:5433` (`5433 -> 5432`) | `techretail` / `techretail123` |
+| PostgreSQL 16 (10 bases de datos) | `localhost:5433` (`5433 -> 5432`) | `techretail` / `techretail123` |
 | RabbitMQ (AMQP) | `localhost:5672` | `guest` / `guest` |
-| RabbitMQ (panel web) | http://localhost:15672 | `guest` / `guest` |
-| Jaeger (UI de trazas) | http://localhost:16686 | — |
-| Jaeger (colector OTLP) | `localhost:4318` (HTTP) / `localhost:4317` (gRPC) | — |
+| RabbitMQ (Management UI) | http://localhost:15672 | `guest` / `guest` |
+| Jaeger (UI de trazas y `/api/services`) | http://localhost:16686 | — |
+| Jaeger (Colector OTLP) | `localhost:4318` (HTTP) / `localhost:4317` (gRPC) | — |
 | pgAdmin (opcional: `docker compose up -d pgadmin`) | http://localhost:5050 | `admin@techretail.com` / `admin` |
 
-> [!NOTE]
-> - PostgreSQL se publica en el puerto **5433** del host porque el 5432 está ocupado por una instalación nativa de PostgreSQL 18. Todos los `application.properties` apuntan por defecto a `${DB_PORT:5433}`.
-> - `docker/postgres-init.sql` crea las 10 bases de datos **solo la primera vez** que se crea el volumen. Si añades o renombras una base de datos, ejecuta `docker compose down -v` y vuelve a levantar, o créala manualmente.
+- PostgreSQL publica `5433:5432` en el host para convivir sin conflicto con instalaciones nativas en `5432`.
+- `docker/postgres-init.sql` crea las 10 bases de datos en la primera inicialización del volumen (`docker compose down -v` para recrear desde cero).
 
 ## Configuración y variables de entorno
 
-La configuración está en `src/main/resources/application.properties` de cada módulo (formato `.properties`, no YAML). Todos los valores tienen un valor por defecto para desarrollo y se pueden sobrescribir con variables de entorno, así que **no hace falta editar archivos** para levantar el proyecto en local.
+Todos los módulos usan `src/main/resources/application.properties` con valores por defecto listos para desarrollo local:
 
-| Variable | Por defecto | Usada por | Descripción |
+| Variable | Por defecto | Módulos que la usan | Descripción |
 |---|---|---|---|
-| `DB_HOST` | `localhost` | todos | Host de PostgreSQL |
-| `DB_PORT` | `5433` | todos | Puerto de PostgreSQL en el host |
-| `DB_USER` | `techretail` | todos | Usuario de la base de datos |
-| `DB_PASSWORD` | `techretail123` | todos | Contraseña de la base de datos |
-| `JWT_SECRET` | secreto de desarrollo | autenticación, gateway, monitoreo, producto | Clave HS256, **mínimo 32 bytes**. **Debe ser idéntica en todos los módulos** |
-| `JWT_ISSUER` | `techretail-auth` | los mismos | Emisor esperado del token |
-| `JWT_EXPIRATION_MINUTES` | `60` | autenticación | Vigencia del token |
-| `AUTH_DEMO_USERS` | `true` | autenticación | Crea usuarios de demostración al arrancar |
-| `SERVICIO_<NOMBRE>_URL` | `http://localhost:<puerto>` | gateway, monitoreo | URL de cada servicio destino (p. ej. `SERVICIO_CLIENTES_URL`) |
-| `MONITOREO_INTERVALO_MS` | `30000` | monitoreo | Intervalo entre ciclos de salud |
-| `MONITOREO_TIMEOUT_MS` | `2000` | monitoreo | Timeout de cada sondeo |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | servicios funcionales | Endpoint OTLP/HTTP del colector de trazas (Jaeger) |
-| `OTEL_SAMPLING_PROBABILITY` | `1.0` | servicios funcionales | Fracción de peticiones trazadas (`1.0` = 100 %) |
-
-Ejemplo en PowerShell, para cambiar el secreto en **todas** las terminales antes de arrancar:
-
-```powershell
-$env:JWT_SECRET = "una-clave-larga-de-al-menos-32-bytes-solo-para-tu-entorno"
-```
+| `DB_HOST` / `DB_PORT` | `localhost` / `5433` | todos | Host y puerto de PostgreSQL |
+| `DB_USER` / `DB_PASSWORD` | `techretail` / `techretail123` | todos | Credenciales de PostgreSQL |
+| `JWT_SECRET` | secreto local (>= 32 bytes) | los 10 módulos | Clave simétrica HS256 compartida en todo el ecosistema |
+| `JWT_ISSUER` | `techretail-auth` | los 10 módulos | Emisor validado en cada token JWT |
+| `JWT_EXPIRATION_MINUTES` | `60` | `autenticacion` | Vigencia de los tokens emitidos |
+| `AUTH_DEMO_USERS` | `true` | `autenticacion` | Siembra usuarios de demostración al iniciar |
+| `INTERNAL_SERVICE_KEY` | `techretail-internal-dev-key-change-me` | `gateway`, `pedido`, `cliente`, `inventario`, `pago`, `facturacion-sunat` | Clave compartida para rutas `/internal/**`, SOAP interno y escritura UDDI |
+| `RABBITMQ_HOST` / `RABBITMQ_PORT` | `localhost` / `5672` | `pedido`, `pago`, `inventario`, `notificacion` | Broker AMQP de eventos de dominio |
+| `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `guest` / `guest` | `pedido`, `pago`, `inventario`, `notificacion` | Credenciales AMQP |
+| `FACTURACION_RUC_GENERICO` | `20000000000` | `pedido` | RUC de respaldo cuando el comprador tiene `DNI` o `CE` |
+| `SERVICIO_<NOMBRE>_URL` | `http://localhost:<puerto>` | `gateway`, `pedido`, `monitoreo` | URL base de cada microservicio destino |
+| `MONITOREO_INTERVALO_MS` / `MONITOREO_TIMEOUT_MS` | `30000` / `2000` | `monitoreo` | Frecuencia y timeout de sondeos de salud |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | los 10 módulos | Colector OTLP/HTTP de trazas distribuidas |
+| `OTEL_SAMPLING_PROBABILITY` | `1.0` | los 10 módulos | Probabilidad de muestreo (`1.0` = 100 % en desarrollo) |
 
 > [!WARNING]
-> Las credenciales y el secreto JWT por defecto están en el repositorio y son **solo para desarrollo local**. Cámbialos en cualquier otro entorno y desactiva los usuarios de demostración con `AUTH_DEMO_USERS=false`.
+> Las credenciales y claves por defecto están destinadas exclusivamente a desarrollo local. En cualquier entorno compartido define `JWT_SECRET`, `INTERNAL_SERVICE_KEY`, `DB_PASSWORD`, `RABBITMQ_PASSWORD` y `AUTH_DEMO_USERS=false`.
 
 ### Usuarios de demostración
 
-El registro público solo crea usuarios `CLIENTE`. Para probar los tres roles, `techretail-autenticacion` aprovisiona al arrancar:
+Al arrancar con `AUTH_DEMO_USERS=true`, `techretail-autenticacion` aprovisiona tres cuentas base (el registro público `POST /api/auth/registro` solo crea cuentas con rol `CLIENTE`):
 
 | Usuario | Contraseña | Rol |
 |---|---|---|
@@ -128,87 +121,108 @@ El registro público solo crea usuarios `CLIENTE`. Para probar los tres roles, `
 | `empleado@techretail.pe` | `Empleado123!` | `EMPLEADO` |
 | `cliente@techretail.pe` | `Cliente123!` | `CLIENTE` |
 
-## Compilar y ejecutar
+## Compilar, ejecutar y verificar
 
-Todos los comandos se ejecutan **dentro del directorio del módulo**; en la raíz no hay nada que compilar.
+### 1. Ejecutar las 321 pruebas automatizadas (sin Docker)
+
+Desde la raíz del repositorio:
 
 ```powershell
-cd techretail-producto
-.\mvnw.cmd clean install        # compila y ejecuta los tests
-.\mvnw.cmd spring-boot:run      # arranca el servicio (usa PostgreSQL real en :5433)
+.\scripts\test-all.ps1
 ```
 
-Orden recomendado de arranque, cada uno en su propia terminal:
-
-1. `techretail-autenticacion` (8088) — emite los tokens
-2. `techretail-producto` (8082) — catálogo (carga 5 categorías base con Flyway `V2`)
-3. `techretail-monitoreo` (8089) — sondeos periódicos de salud
-4. `techretail-gateway` (8090) — último, para que las rutas ya tengan destino
-
-Los servicios que todavía están en andamiaje arrancan, pero no exponen endpoints de negocio.
-
-### Ejecutar las pruebas
+Para ejecutar las pruebas de un único módulo:
 
 ```powershell
-cd techretail-producto
-.\mvnw.cmd test                                              # todos los tests del módulo
-.\mvnw.cmd test -Dtest=ProductoControllerTests               # una clase
+cd techretail-pedido
+.\mvnw.cmd test
 ```
 
-Las pruebas usan el perfil `test` (H2 en memoria con las migraciones Flyway reales), por lo que no necesitan Docker.
+### 2. Levantar y detener todo el ecosistema en vivo (1 comando)
 
-## Probar la API
-
-Obtener un token y operar el catálogo a través del gateway:
+El script `start-all.ps1` levanta opcionalmente Docker, empaqueta los `.jar` con `-Build`, inicia los 10 microservicios con memoria acotada (`-Xmx224m`) en el orden óptimo (`gateway` antes de `monitoreo`) y verifica que los 10 respondan `UP` en `/actuator/health`:
 
 ```powershell
+# Levantar infraestructura Docker + compilar + iniciar los 10 servicios
+.\scripts\start-all.ps1 -Build -StartInfra
+
+# Detener limpiamente los 10 procesos Java y apagar contenedores Docker
+.\scripts\stop-all.ps1 -StopInfra
+```
+
+Los logs de arranque y archivos `.pid` se guardan en `logs/run/`.
+
+### 3. Validación E2E con Newman, Jaeger y OWASP ZAP
+
+Con el ecosistema levantado mediante `start-all.ps1`:
+
+```powershell
+# Suite E2E completa (91 casos / 92 requests / 179 aserciones)
+npx --yes newman run docs\postman_collection\techretail-final.json --delay-request 150
+
+# Verificar los 10 servicios reportando trazas en Jaeger
+Invoke-RestMethod http://localhost:16686/api/services
+
+# Escaneo activo DAST de API contra el Gateway (:8090)
+.\docs\zap\run-zap-scan.ps1
+```
+
+## Prueba rápida desde PowerShell
+
+```powershell
+# 1. Autenticación como ADMIN en el Gateway (:8090)
 $login = Invoke-RestMethod -Method Post -Uri http://localhost:8090/api/auth/login `
   -ContentType 'application/json' `
   -Body '{"usuario":"admin@techretail.pe","password":"Admin123!"}'
-```
+$headers = @{ Authorization = "Bearer $($login.token)" }
 
-La respuesta incluye `token`, `tipo`, `expiraEn`, `rol`, `idUsuario` y `nombre`. Usa `$login.token` como Bearer:
-
-```powershell
-# Lectura pública de categorías (5 categorías sembradas por V2__seed_categorias.sql) y productos
-Invoke-RestMethod http://localhost:8090/api/productos/categorias
+# 2. Consulta pública del catálogo de productos y del registro UDDI
 Invoke-RestMethod http://localhost:8090/api/productos
+Invoke-RestMethod http://localhost:8090/api/registro/servicios
 
-# Escritura: requiere rol ADMIN
-Invoke-RestMethod -Method Post -Uri http://localhost:8090/api/productos `
-  -Headers @{ Authorization = "Bearer $($login.token)" } -ContentType 'application/json' `
-  -Body '{"nombre":"Mouse","descripcion":"Gamer","precio":89.90,"idCategoria":1,"stockReferencial":25}'
+# 3. Mediación REST JSON -> SOAP XML hacia Facturación SUNAT
+Invoke-RestMethod -Method Post -Uri http://localhost:8090/api/facturacion/boletas `
+  -Headers $headers -ContentType 'application/json' `
+  -Body '{"ruc":"20601234560","razonSocial":"Cliente Demo SAC","montoTotal":118.00}'
 ```
 
-También puedes importar en Postman la colección lista para ejecutar en [`docs/postman_collection/techretail-avance3.json`](docs/postman_collection/techretail-avance3.json).
+## Resumen de endpoints en el Gateway (`http://localhost:8090`)
 
-### Endpoints implementados
-
-| Servicio | Endpoints | Acceso |
+| Dominio / Servicio | Rutas principales | Control de acceso en el borde |
 |---|---|---|
-| Autenticación | `POST /api/auth/registro`, `POST /api/auth/login` | Público |
-| Producto | `GET /api/productos`, `GET /api/productos/{id}`, `GET /api/productos/categorias` | Público |
-| Producto | `POST /api/productos`, `PUT /api/productos/{id}`, `POST /api/productos/categorias` | `ADMIN` |
-| Monitoreo | `GET /api/monitoreo/estado`, `GET /api/monitoreo/historial?limite=` | `ADMIN`, `EMPLEADO` |
-| Auditoría (gateway) | `GET /api/auditoria?limite=`, `GET /api/auditoria/resumen` | `ADMIN`, `EMPLEADO` |
-| Salud | `GET /actuator/health` | Público |
+| **Autenticación** | `POST /api/auth/registro`, `POST /api/auth/login` | Público |
+| **Usuarios** | `GET /api/usuarios`, `PUT /api/usuarios/{id}/rol` | `ADMIN` |
+| **Clientes** | `POST/GET/PUT /api/clientes/**`, `DELETE /api/clientes/{id}` | Autenticado (`DELETE` solo `ADMIN`; `CLIENTE` acotado a su `idCliente`) |
+| **Productos** | `GET /api/productos/**` · `POST/PUT /api/productos/**` | `GET` público · Escritura `ADMIN` |
+| **Inventario** | `POST /api/inventario`, `GET /api/inventario/stock/{idProducto}`, `PUT /api/inventario/ajustar` | `ADMIN`, `EMPLEADO` |
+| **Pedidos (Saga)** | `POST /api/pedidos`, `GET /api/pedidos/**`, `POST /api/pedidos/{id}/devolucion`, `PUT /api/pedidos/{id}/estado` | Autenticado (`CLIENTE` acotado a su `idCliente`; `PUT /estado` solo `ADMIN`/`EMPLEADO`) |
+| **Pagos** | `POST /api/pagos`, `GET /api/pagos/**` | `ADMIN`, `CLIENTE` (con *ownership* `idCliente`) |
+| **Facturación (SOAP)** | `POST /ws/facturacion`, `GET /ws/facturacion.wsdl` | `ADMIN`, `EMPLEADO` |
+| **Facturación (Fachada)** | `POST /api/facturacion/boletas` (mediación local JSON ↔ SOAP 1.1) | `ADMIN`, `EMPLEADO` |
+| **Notificaciones** | `GET /api/notificaciones`, `GET /api/notificaciones/{id}` | Autenticado (`CLIENTE` acotado a su `idCliente`) |
+| **Registro UDDI (ESB)** | `GET /api/registro/servicios/**` · `POST/PUT /api/registro/servicios/**` | `GET` público · Escritura `ADMIN` (o `X-Service-Key`) |
+| **Monitoreo** | `GET /api/monitoreo/estado`, `GET /api/monitoreo/historial` | `ADMIN`, `EMPLEADO` |
+| **Auditoría (ESB)** | `GET /api/auditoria`, `GET /api/auditoria/resumen` | `ADMIN`, `EMPLEADO` |
+| **Salud** | `GET /actuator/health` | Público |
 
-## Seguridad
+- Las rutas internas servicio-a-servicio (`/internal/**`) exigen `X-Service-Key` y **nunca** se enrutan a través del Gateway.
+- Los 6 servicios REST de dominio exponen `/v3/api-docs` y `/swagger-ui/index.html` (`GET` público) en sus puertos directos (`8081`–`8086`), sin exponerlos en el borde `:8090`.
 
-- El gateway valida firma, emisor y expiración de cada JWT, aplica la política por rol y registra cada petición en `auditoria_logs` (escritura asíncrona, no bloquea la respuesta).
-- **Zero Trust:** `techretail-monitoreo` y `techretail-producto` vuelven a validar el JWT por sí mismos, por lo que protegen sus recursos aunque se acceda sin pasar por el gateway.
-- Los errores de seguridad responden en JSON: `401` sin token o token inválido, `403` con un rol sin permiso.
+## Seguridad y defensa en profundidad
 
-## Documentación
+- **Zero Trust JWT:** el Gateway valida firma HS256, `iss` y `exp` en el borde y **cada microservicio vuelve a validar el JWT** de forma independiente.
+- **Autorización a nivel de objeto (BOLA / Ownership):** las operaciones de `CLIENTE` verifican coincidencia estricta con el claim `idCliente` del token (`403` ante acceso cruzado).
+- **Minimización PCI:** `techretail-pedido` y `techretail-pago` rechazan almacenar PAN/CVV completos; solo persisten los últimos 4 dígitos (`ultimos4`) y la referencia de operación.
+- **Endurecimiento HTTP/XML:** parsers SOAP con bloqueo explícito de DTD/XXE, reescritura de cabeceras `Location` internas (`LocationRewriteFilter`), `Cross-Origin-Resource-Policy: same-origin` en respuestas normales y de error, rechazo de bytes nulos (`0x00`) y supresión de `UserDetailsServiceAutoConfiguration`.
 
-Toda la documentación detallada del proyecto vive en la carpeta [`docs/`](docs/):
+## Documentación del repositorio (`docs/`)
 
-- [**`docs/Guia_Proyecto.md`**](docs/Guia_Proyecto.md) — **Punto de partida recomendado para nuevos desarrolladores:** explicación sencilla de cada microservicio, guía paso a paso de encendido en terminal y ruta de lectura del código.
-- [**`docs/Documento_Tecnico.md`**](docs/Documento_Tecnico.md) — **Mapa técnico formal:** arquitectura, puertos, stack con versiones, bases de datos, seguridad, observabilidad y contratos REST.
-- [`docs/Avance3_TechRetail_SOA.md`](docs/Avance3_TechRetail_SOA.md), [`docs/Avance2_TechRetail_SOA.md`](docs/Avance2_TechRetail_SOA.md) y [`docs/PLAN_PROYECTO_SOA.md`](docs/PLAN_PROYECTO_SOA.md) — Entregables académicos del curso. Si algún documento histórico difiere del código, prevalecen los `pom.xml`, `docker-compose.yml` y `Documento_Tecnico.md`.
-
-## Convenciones
-
-- Los paquetes son `com.techretail.techretail_<servicio>` (con guion bajo, por el artefacto de Spring Initializr).
-- El esquema lo gobierna Flyway: añade migraciones `V2__*.sql`, `V3__*.sql`, etc.; nunca edites una migración ya aplicada.
-- Desarrollo con TDD: primero los tests (en rojo), después el código.
+- [**`docs/Informe_Final_TechRetail_SOA.md`**](docs/Informe_Final_TechRetail_SOA.md) — Informe académico final (Semana 18).
+- [**`docs/presentacion_final.md`**](docs/presentacion_final.md) — Presentación ejecutiva final en formato Marp (`16:9`).
+- [**`docs/contratos/contratos-p1.md`**](docs/contratos/contratos-p1.md) — Contratos congelados (`v5`) de APIs REST, rutas internas, SOAP, eventos RabbitMQ y UDDI.
+- [**`docs/postman_collection/techretail-final.json`**](docs/postman_collection/techretail-final.json) — Colección Postman/Newman E2E final (91 ítems, 179 aserciones).
+- [**`docs/wsdl/facturacion.wsdl`**](docs/wsdl/facturacion.wsdl) — Contrato WSDL 1.1 capturado del servicio de facturación electrónica.
+- [**`docs/zap/openapi-gateway.yaml`**](docs/zap/openapi-gateway.yaml) y [**`docs/zap/reports/zap-report.md`**](docs/zap/reports/zap-report.md) — Especificación OpenAPI 3.0.3 del borde y reportes reales del escaneo OWASP ZAP.
+- [**`docs/diagramas/`**](docs/diagramas/) — Fuentes Mermaid (`.mmd`) y renders PNG de alta resolución de arquitectura y procesos BPM/SOA.
+- [**`docs/Guia_Proyecto.md`**](docs/Guia_Proyecto.md) y [**`docs/Documento_Tecnico.md`**](docs/Documento_Tecnico.md) — Guía para desarrolladores y referencia técnica detallada.
+- [`docs/Avance3_TechRetail_SOA.md`](docs/Avance3_TechRetail_SOA.md), [`docs/Avance2_TechRetail_SOA.md`](docs/Avance2_TechRetail_SOA.md) y [`docs/PLAN_PROYECTO_SOA.md`](docs/PLAN_PROYECTO_SOA.md) — Entregables históricos de avances previos del curso.
