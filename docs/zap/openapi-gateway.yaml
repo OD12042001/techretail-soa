@@ -1,29 +1,57 @@
 openapi: 3.0.3
 info:
-  title: TechRetail SOA - BUS / Gateway (Avance 3)
-  version: 1.0.0
+  title: TechRetail SOA - BUS / Gateway (Entrega final P7)
+  version: 2.0.0
   description: |
     Business endpoints exposed through the BUS (techretail-gateway, port 8090).
     This contract is the input for the OWASP ZAP active API scan
-    (docs/zap/run-zap-scan.ps1). It documents the 12 business endpoints that are
-    implemented today; actuator probes and scaffolding routes are out of scope.
+    (docs/zap/run-zap-scan.ps1). It documents the 10 microservices of the
+    ecosystem: autenticacion, cliente, producto, pedido, pago, inventario,
+    notificacion, facturacion-sunat, monitoreo and the gateway itself (UDDI,
+    auditoria and the JSON-to-SOAP facade).
 
     Security model: the BUS validates the JWT (HS256) before routing. Public
-    endpoints are POST /api/auth/** and GET /api/productos/**. Writes on
-    /api/productos/** require ADMIN; /api/monitoreo/** and /api/auditoria/**
-    require ADMIN or EMPLEADO. Errors are returned as JSON (401/403/400/404).
+    endpoints are POST /api/auth/**, GET /api/productos/**, GET
+    /api/registro/servicios/** and /actuator/health. Writes on
+    /api/productos/** require ADMIN; /api/inventario/**, /api/monitoreo/**,
+    /api/auditoria/**, /api/facturacion/** and /ws/facturacion/** require
+    ADMIN or EMPLEADO; /api/pagos/** requires ADMIN or CLIENTE;
+    /api/clientes/**, /api/pedidos/** and /api/notificaciones/** require an
+    authenticated token with ownership checks inside each microservice.
+
+    The UDDI publish operations accept either a Bearer token with ROLE_ADMIN
+    or the X-Service-Key header (ROLE_SERVICIO). Errors are returned as JSON
+    (400/401/403/404/409/502).
 servers:
   - url: http://localhost:8090
     description: BUS / Gateway (local development)
 tags:
   - name: Autenticacion
     description: Routed to techretail-autenticacion (8088)
+  - name: Usuarios
+    description: Routed to techretail-autenticacion (8088); ADMIN only
+  - name: Cliente
+    description: Routed to techretail-cliente (8081)
   - name: Producto
     description: Routed to techretail-producto (8082)
+  - name: Inventario
+    description: Routed to techretail-inventario (8085)
+  - name: Pedido
+    description: Routed to techretail-pedido (8083); purchase saga
+  - name: Pago
+    description: Routed to techretail-pago (8084)
+  - name: Notificacion
+    description: Routed to techretail-notificacion (8086)
+  - name: Facturacion
+    description: Routed to techretail-facturacion-sunat (8087); SOAP 1.1
+  - name: Registro UDDI
+    description: Served locally by the BUS from db_esb.servicios_registro
   - name: Monitoreo
     description: Routed to techretail-monitoreo (8089)
   - name: Auditoria
     description: Served locally by the BUS from db_esb.auditoria_logs
+  - name: Infraestructura
+    description: Public health probes
 security:
   - bearerAuth: []
 paths:
@@ -49,11 +77,7 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: User already registered
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
+          $ref: '#/components/responses/Conflict'
   /api/auth/login:
     post:
       tags: [Autenticacion]
@@ -77,6 +101,150 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /api/usuarios:
+    get:
+      tags: [Usuarios]
+      summary: List users without password hashes (ADMIN)
+      operationId: listarUsuarios
+      responses:
+        '200':
+          description: User list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UsuarioResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/usuarios/{id}/rol:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Usuarios]
+      summary: Change a user role (ADMIN)
+      operationId: cambiarRol
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioRolRequest'
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/clientes:
+    get:
+      tags: [Cliente]
+      summary: List clients (ADMIN, EMPLEADO)
+      operationId: listarClientes
+      responses:
+        '200':
+          description: Client list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClienteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Cliente]
+      summary: Create a client (ADMIN, EMPLEADO)
+      operationId: crearCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+      responses:
+        '201':
+          description: Client created; Location header points to the Gateway
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/clientes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Cliente]
+      summary: Get a client by id (ADMIN, EMPLEADO or the owning CLIENTE)
+      description: |
+        ADMIN and EMPLEADO can read any client. A CLIENTE must carry the
+        idCliente claim and it must match the path id; otherwise the service
+        answers 403.
+      operationId: obtenerCliente
+      responses:
+        '200':
+          description: Client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Cliente]
+      summary: Update a client (ADMIN, EMPLEADO)
+      operationId: actualizarCliente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+      responses:
+        '200':
+          description: Updated client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClienteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/productos:
     get:
       tags: [Producto]
@@ -127,7 +295,7 @@ paths:
               $ref: '#/components/schemas/ProductoRequest'
       responses:
         '201':
-          description: Product created; Location header points to the resource
+          description: Product created; Location header points to the Gateway
           headers:
             Location:
               schema:
@@ -182,13 +350,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
   /api/productos/{id}:
     parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          example: 1
+      - $ref: '#/components/parameters/Id'
     get:
       tags: [Producto]
       summary: Product detail (public)
@@ -220,6 +382,580 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/inventario:
+    post:
+      tags: [Inventario]
+      summary: Create stock for a product in a store (ADMIN, EMPLEADO)
+      operationId: crearInventario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventarioRequest'
+      responses:
+        '201':
+          description: Stock created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventarioResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/inventario/{idProducto}/{idTienda}:
+    parameters:
+      - $ref: '#/components/parameters/IdProducto'
+      - $ref: '#/components/parameters/IdTienda'
+    get:
+      tags: [Inventario]
+      summary: Current stock, reserved stock and available stock (ADMIN, EMPLEADO)
+      operationId: consultarInventario
+      responses:
+        '200':
+          description: Stock row
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventarioResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Inventario]
+      summary: Manual stock adjustment (ADMIN, EMPLEADO)
+      description: Stock cannot be lowered below the reserved quantity; otherwise 409.
+      operationId: ajustarInventario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjusteStockRequest'
+      responses:
+        '200':
+          description: Updated stock row
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventarioResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/inventario/alertas:
+    get:
+      tags: [Inventario]
+      summary: Low-stock alerts (ADMIN, EMPLEADO)
+      operationId: listarAlertas
+      responses:
+        '200':
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertaResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/pedidos:
+    get:
+      tags: [Pedido]
+      summary: List orders (ADMIN/EMPLEADO all, CLIENTE only its own)
+      description: |
+        ADMIN and EMPLEADO see every order. A CLIENTE must carry the idCliente
+        claim; orders are filtered by that claim. A CLIENTE without the claim
+        receives 403.
+      operationId: listarPedidos
+      responses:
+        '200':
+          description: Order list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PedidoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Pedido]
+      summary: Create an order and run the purchase saga
+      description: |
+        ADMIN and EMPLEADO must send idCliente explicitly. A CLIENTE uses the
+        idCliente claim and cannot create an order for another client. The
+        server calculates prices and totals from the catalogue; card data is
+        never persisted. The saga reserves stock, charges the payment
+        simulator, confirms the reservation, emits the invoice through SOAP and
+        publishes pedido.confirmado. Terminal states: FACTURADO,
+        PAGO_RECHAZADO, FACTURACION_PENDIENTE. A stock shortage returns 409
+        STOCK_INSUFICIENTE.
+      operationId: crearPedido
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+          example: pedido-postman-001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearPedidoRequest'
+      responses:
+        '201':
+          description: Order created and saga executed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResponse'
+        '200':
+          description: Existing order returned by idempotency
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /api/pedidos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pedido]
+      summary: Get an order (ADMIN, EMPLEADO or the owning CLIENTE)
+      operationId: obtenerPedido
+      responses:
+        '200':
+          description: Order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pedidos/{id}/devolucion:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Pedido]
+      summary: Register a return for a FACTURADO order
+      description: |
+        Only a FACTURADO order can move to DEVUELTO. The operation is
+        idempotent; repeating it returns the same DEVUELTO order. A CLIENTE
+        must own the order through the idCliente claim.
+      operationId: devolverPedido
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DevolucionRequest'
+      responses:
+        '200':
+          description: Return registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/pedidos/{id}/estado:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      tags: [Pedido]
+      summary: Administrative state change (ADMIN, EMPLEADO)
+      operationId: cambiarEstadoPedido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CambioEstadoPedidoRequest'
+      responses:
+        '200':
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/pagos:
+    post:
+      tags: [Pago]
+      summary: Register a card charge (ADMIN or CLIENTE)
+      description: |
+        Deterministic simulator: cards ending in 0000 are APROBADO and cards
+        ending in 0001 are RECHAZADO. A CLIENTE must carry the idCliente claim.
+        The first call returns 201; an idempotent replay returns 200.
+      operationId: registrarPago
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 120
+          example: pago-postman-001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PagoRequest'
+      responses:
+        '201':
+          description: Payment registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoResponse'
+        '200':
+          description: Existing payment returned by idempotency
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/pagos/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Pago]
+      summary: Get a payment (ADMIN or the owning CLIENTE)
+      operationId: consultarPago
+      responses:
+        '200':
+          description: Payment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pagos/pedido/{idPedido}:
+    parameters:
+      - $ref: '#/components/parameters/IdPedido'
+    get:
+      tags: [Pago]
+      summary: List all charge attempts of an order (ADMIN or the owning CLIENTE)
+      operationId: consultarPagosPorPedido
+      responses:
+        '200':
+          description: Payment attempts, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PagoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/notificaciones:
+    get:
+      tags: [Notificacion]
+      summary: List notifications (ADMIN/EMPLEADO all, CLIENTE only its own)
+      operationId: listarNotificaciones
+      responses:
+        '200':
+          description: Notification list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificacionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/notificaciones/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Notificacion]
+      summary: Get a notification (ADMIN/EMPLEADO or the owning CLIENTE)
+      operationId: consultarNotificacion
+      responses:
+        '200':
+          description: Notification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificacionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/facturacion/boletas:
+    post:
+      tags: [Facturacion]
+      summary: JSON-to-SOAP invoice facade (ADMIN, EMPLEADO)
+      description: |
+        The Gateway builds the SOAP 1.1 FacturaRequest, calls
+        techretail-facturacion-sunat with X-Service-Key and translates the
+        FacturaResponse back to JSON. RUC must have 11 digits. The SUNAT mock
+        emits EMITIDA when the RUC ends in 0 and RECHAZADA when it ends in 1.
+      operationId: emitirBoleta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BoletaFacturacionRequest'
+      responses:
+        '200':
+          description: Invoice result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoletaFacturacionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /ws/facturacion:
+    post:
+      tags: [Facturacion]
+      summary: Direct SOAP 1.1 invoice endpoint (ADMIN, EMPLEADO)
+      description: |
+        Pass-through of the contract-first SOAP endpoint. The request body is a
+        SOAP 1.1 envelope with a FacturaRequest element in the namespace
+        http://techretail.com/facturacion. The WSDL is available at
+        /ws/facturacion.wsdl or /ws/facturacion?wsdl. Anonymous access is
+        rejected with 401.
+      operationId: facturarSoap
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+              example: |
+                <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:fac="http://techretail.com/facturacion">
+                  <soapenv:Body>
+                    <fac:FacturaRequest>
+                      <fac:ruc>20123456780</fac:ruc>
+                      <fac:monto>99.90</fac:monto>
+                      <fac:descripcion>Pedido ZAP</fac:descripcion>
+                      <fac:idPedido>9001</fac:idPedido>
+                    </fac:FacturaRequest>
+                  </soapenv:Body>
+                </soapenv:Envelope>
+      responses:
+        '200':
+          description: SOAP FacturaResponse envelope
+          content:
+            text/xml:
+              schema:
+                type: string
+        '400':
+          description: Malformed SOAP envelope
+          content:
+            text/xml:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          description: SOAP fault
+          content:
+            text/xml:
+              schema:
+                type: string
+  /ws/facturacion.wsdl:
+    get:
+      tags: [Facturacion]
+      summary: Contract-first WSDL (ADMIN, EMPLEADO)
+      operationId: obtenerWsdl
+      responses:
+        '200':
+          description: WSDL document
+          content:
+            application/wsdl+xml:
+              schema:
+                type: string
+            text/xml:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/registro/servicios:
+    get:
+      tags: [Registro UDDI]
+      summary: List registered services (public find)
+      operationId: listarServicios
+      security: []
+      responses:
+        '200':
+          description: Service catalogue
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServicioRegistrado'
+    post:
+      tags: [Registro UDDI]
+      summary: Publish a service (ADMIN or X-Service-Key)
+      description: |
+        Write operations accept a Bearer token with ROLE_ADMIN or the
+        X-Service-Key header (ROLE_SERVICIO). The name is unique and only
+        accepts letters, digits, dots, hyphens and underscores. The URL must be
+        http or https with a valid host.
+      operationId: publicarServicio
+      security:
+        - bearerAuth: []
+        - serviceKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServicioRegistroRequest'
+      responses:
+        '201':
+          description: Service published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicioRegistrado'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/registro/servicios/{nombre}:
+    parameters:
+      - name: nombre
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 60
+        example: techretail-producto
+    get:
+      tags: [Registro UDDI]
+      summary: Find a service by name (public find)
+      operationId: consultarServicio
+      security: []
+      responses:
+        '200':
+          description: Registered service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicioRegistrado'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Registro UDDI]
+      summary: Update a service (ADMIN or X-Service-Key)
+      description: The body name must match the path name. Use estado=INACTIVO for a logical retirement.
+      operationId: actualizarServicio
+      security:
+        - bearerAuth: []
+        - serviceKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServicioRegistroRequest'
+      responses:
+        '200':
+          description: Updated service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServicioRegistrado'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -306,13 +1042,69 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /actuator/health:
+    get:
+      tags: [Infraestructura]
+      summary: Gateway health probe (public)
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: Health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: One or more health components are DOWN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    serviceKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: Shared secret for service-to-service UDDI publish (ROLE_SERVICIO)
   parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        example: 1
+    IdProducto:
+      name: idProducto
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        example: 1
+    IdTienda:
+      name: idTienda
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        example: 1
+    IdPedido:
+      name: idPedido
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        example: 1
     Limite:
       name: limite
       in: query
@@ -344,6 +1136,18 @@ components:
             $ref: '#/components/schemas/ApiError'
     NotFound:
       description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Conflict:
+      description: Business conflict such as a duplicate key or insufficient stock
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    BadGateway:
+      description: A downstream service failed or returned an invalid response
       content:
         application/json:
           schema:
@@ -426,6 +1230,94 @@ components:
           format: int64
         nombre:
           type: string
+    UsuarioResponse:
+      type: object
+      properties:
+        idUsuario:
+          type: integer
+          format: int64
+        usuario:
+          type: string
+        nombre:
+          type: string
+        rol:
+          type: string
+          enum: [ADMIN, EMPLEADO, CLIENTE]
+        estado:
+          type: string
+          example: ACTIVO
+        idCliente:
+          type: integer
+          format: int64
+          nullable: true
+    CambioRolRequest:
+      type: object
+      required: [rol]
+      properties:
+        rol:
+          type: string
+          enum: [ADMIN, EMPLEADO, CLIENTE]
+    ClienteRequest:
+      type: object
+      required: [nombres, tipoDocumento, numeroDocumento, email]
+      properties:
+        nombres:
+          type: string
+          maxLength: 120
+          example: Ana Torres
+        tipoDocumento:
+          type: string
+          enum: [DNI, RUC, CE]
+        numeroDocumento:
+          type: string
+          maxLength: 20
+          example: '70000001'
+        email:
+          type: string
+          format: email
+          maxLength: 120
+          example: ana.torres@techretail.pe
+        telefono:
+          type: string
+          maxLength: 20
+          example: '+51987654321'
+        direccion:
+          type: string
+          maxLength: 200
+          example: Av. Proyecto 742, Lima
+        ciudad:
+          type: string
+          maxLength: 60
+          example: Lima
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+          description: Omitted on create means ACTIVO; INACTIVO is a logical retirement
+    ClienteResponse:
+      type: object
+      properties:
+        idCliente:
+          type: integer
+          format: int64
+        nombres:
+          type: string
+        tipoDocumento:
+          type: string
+        numeroDocumento:
+          type: string
+        email:
+          type: string
+        telefono:
+          type: string
+        direccion:
+          type: string
+        ciudad:
+          type: string
+        estado:
+          type: string
+        fechaRegistro:
+          type: string
+          format: date-time
     ProductoRequest:
       type: object
       required: [nombre, precio, idCategoria, stockReferencial]
@@ -499,6 +1391,418 @@ components:
           type: string
         descripcion:
           type: string
+    InventarioRequest:
+      type: object
+      required: [idProducto, idTienda, stock, stockMinimo]
+      properties:
+        idProducto:
+          type: integer
+          format: int64
+          example: 1
+        idTienda:
+          type: integer
+          format: int64
+          example: 1
+        stock:
+          type: integer
+          minimum: 0
+          example: 5
+        stockMinimo:
+          type: integer
+          minimum: 0
+          example: 1
+    AjusteStockRequest:
+      type: object
+      required: [stock, stockMinimo]
+      properties:
+        stock:
+          type: integer
+          minimum: 0
+          example: 10
+        stockMinimo:
+          type: integer
+          minimum: 0
+          example: 2
+    InventarioResponse:
+      type: object
+      properties:
+        idProducto:
+          type: integer
+          format: int64
+        idTienda:
+          type: integer
+          format: int64
+        stock:
+          type: integer
+        stockReservado:
+          type: integer
+        stockDisponible:
+          type: integer
+        stockMinimo:
+          type: integer
+    AlertaResponse:
+      type: object
+      properties:
+        idAlerta:
+          type: integer
+          format: int64
+        idProducto:
+          type: integer
+          format: int64
+        idTienda:
+          type: integer
+          format: int64
+        stockActual:
+          type: integer
+        estado:
+          type: string
+          example: PENDIENTE
+        fecha:
+          type: string
+          format: date-time
+    CrearPedidoRequest:
+      type: object
+      required: [items]
+      properties:
+        idCliente:
+          type: integer
+          format: int64
+          description: Required for ADMIN/EMPLEADO; a CLIENTE uses the token claim
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ItemPedidoRequest'
+        metodoPago:
+          type: string
+          example: TARJETA
+        ruc:
+          type: string
+          description: Optional 11-digit RUC for the invoice; a DNI client uses the generic 20000000000
+          example: '20123456780'
+        numeroTarjeta:
+          type: string
+          pattern: '\d{13,19}'
+          example: '4111111111110000'
+        marca:
+          type: string
+          example: VISA
+        cuotas:
+          type: integer
+          minimum: 1
+          example: 1
+        titular:
+          type: string
+          example: Ana Torres
+        vencimiento:
+          type: string
+          pattern: '(0[1-9]|1[0-2])/\d{2}'
+          example: 12/30
+        cvv:
+          type: string
+          pattern: '\d{3,4}'
+          example: '123'
+        pago:
+          $ref: '#/components/schemas/DatosPagoRequest'
+    ItemPedidoRequest:
+      type: object
+      required: [idProducto, cantidad]
+      properties:
+        idProducto:
+          type: integer
+          format: int64
+          example: 1
+        idTienda:
+          type: integer
+          format: int64
+          default: 1
+          example: 1
+        cantidad:
+          type: integer
+          minimum: 1
+          example: 1
+    DatosPagoRequest:
+      type: object
+      properties:
+        numeroTarjeta:
+          type: string
+          pattern: '\d{13,19}'
+        marca:
+          type: string
+        cuotas:
+          type: integer
+          minimum: 1
+        titular:
+          type: string
+        vencimiento:
+          type: string
+        cvv:
+          type: string
+    PedidoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        idCliente:
+          type: integer
+          format: int64
+        idTienda:
+          type: integer
+          format: int64
+        estado:
+          type: string
+          enum: [PENDIENTE, CONFIRMADO, PAGADO, PAGO_RECHAZADO, FACTURACION_PENDIENTE, FACTURADO, CANCELADO, DEVUELTO]
+        metodoPago:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemPedidoResponse'
+        subtotal:
+          type: number
+        baseImponible:
+          type: number
+        igv:
+          type: number
+        total:
+          type: number
+        idReserva:
+          type: integer
+          format: int64
+        idPago:
+          type: integer
+          format: int64
+        referenciaPago:
+          type: string
+        ultimos4:
+          type: string
+        rucFacturacion:
+          type: string
+        numeroFactura:
+          type: string
+        motivoEstado:
+          type: string
+        fechaCreacion:
+          type: string
+          format: date-time
+    ItemPedidoResponse:
+      type: object
+      properties:
+        idProducto:
+          type: integer
+          format: int64
+        idTienda:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        cantidad:
+          type: integer
+        precioUnitario:
+          type: number
+        subtotal:
+          type: number
+    DevolucionRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
+          maxLength: 255
+          example: Producto defectuoso
+    CambioEstadoPedidoRequest:
+      type: object
+      required: [estado]
+      properties:
+        estado:
+          type: string
+          example: CANCELADO
+        motivo:
+          type: string
+          maxLength: 255
+        numeroFactura:
+          type: string
+          maxLength: 30
+    PagoRequest:
+      type: object
+      required: [idPedido, monto, metodo, numeroTarjeta, titular, vencimiento, cvv]
+      properties:
+        idPedido:
+          type: integer
+          format: int64
+          example: 1
+        monto:
+          type: number
+          minimum: 0.01
+          example: 118.00
+        metodo:
+          type: string
+          pattern: '^[Tt][Aa][Rr][Jj][Ee][Tt][Aa]$'
+          description: Case-insensitive TARJETA
+          example: TARJETA
+        numeroTarjeta:
+          type: string
+          pattern: '\d{13,19}'
+          example: '4111111111110000'
+        titular:
+          type: string
+          maxLength: 100
+          example: Ana Torres
+        vencimiento:
+          type: string
+          pattern: '(0[1-9]|1[0-2])/\d{2}'
+          example: 12/30
+        cvv:
+          type: string
+          pattern: '\d{3,4}'
+          example: '123'
+    PagoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        idPedido:
+          type: integer
+          format: int64
+        estado:
+          type: string
+          enum: [APROBADO, RECHAZADO]
+        monto:
+          type: number
+        referencia:
+          type: string
+        ultimos4:
+          type: string
+        fechaPago:
+          type: string
+          format: date-time
+    NotificacionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        tipoEvento:
+          type: string
+          example: pedido.confirmado
+        canal:
+          type: string
+          example: EVENTO
+        mensaje:
+          type: string
+        estado:
+          type: string
+          example: ENVIADO
+        fechaEnvio:
+          type: string
+          format: date-time
+        idPedido:
+          type: integer
+          format: int64
+    BoletaFacturacionRequest:
+      type: object
+      required: [ruc, monto, descripcion]
+      properties:
+        ruc:
+          type: string
+          pattern: '\d{11}'
+          example: '20123456780'
+        monto:
+          type: number
+          minimum: 0.01
+          example: 350.50
+        descripcion:
+          type: string
+          maxLength: 255
+          example: Monitor 27 pulgadas
+        idPedido:
+          type: integer
+          format: int64
+          example: 1
+    BoletaFacturacionResponse:
+      type: object
+      properties:
+        numeroFactura:
+          type: string
+          example: F001-00000001
+        estado:
+          type: string
+          enum: [EMITIDA, RECHAZADA]
+        fechaEmision:
+          type: string
+        ruc:
+          type: string
+        monto:
+          type: number
+        idPedido:
+          type: integer
+          format: int64
+    ServicioRegistroRequest:
+      type: object
+      required: [nombre, url]
+      properties:
+        nombre:
+          type: string
+          maxLength: 60
+          pattern: '[a-zA-Z0-9._-]+'
+          example: techretail-analitica
+        url:
+          type: string
+          format: uri
+          maxLength: 200
+          example: http://localhost:8095
+        descripcion:
+          type: string
+          maxLength: 200
+          example: Analitica de ventas
+        protocolo:
+          type: string
+          enum: [REST, SOAP]
+          default: REST
+        formato:
+          type: string
+          enum: [JSON, XML]
+          default: JSON
+        wsdl:
+          type: string
+          format: uri
+          maxLength: 200
+          example: http://localhost:8087/ws/facturacion?wsdl
+        version:
+          type: string
+          maxLength: 10
+          default: '1.0'
+        estado:
+          type: string
+          enum: [ACTIVO, INACTIVO]
+          default: ACTIVO
+    ServicioRegistrado:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        url:
+          type: string
+        descripcion:
+          type: string
+        protocolo:
+          type: string
+        formato:
+          type: string
+        wsdl:
+          type: string
+          nullable: true
+        version:
+          type: string
+        estado:
+          type: string
+        fechaRegistro:
+          type: string
+          format: date-time
     MonitoreoLog:
       type: object
       properties:
@@ -555,3 +1859,9 @@ components:
         porServicio:
           type: object
           additionalProperties: true
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: UP
