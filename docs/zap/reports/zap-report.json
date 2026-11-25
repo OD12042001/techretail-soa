@@ -1,8 +1,8 @@
 {
 	"@programName": "ZAP",
 	"@version": "2.17.0",
-	"@generated": "Mon, 16 Nov 2026 05:06:33",
-	"created": "2026-11-16T05:06:33.238585476Z",
+	"@generated": "Wed, 25 Nov 2026 19:22:05",
+	"created": "2026-11-25T19:22:05.016999612Z",
 	"insights":[
 		{
 			"level": "Medium",
@@ -10,7 +10,31 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.code.4xx",
 			"description": "Percentage of responses with status code 4xx",
-			"statistic": "66"
+			"statistic": "87"
+		},
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.error",
+			"description": "ZAP errors logged - see the zap.log file for details",
+			"statistic": "35"
+		},
+		{
+			"level": "Low",
+			"reason": "Warning",
+			"site": "",
+			"key": "insight.log.warn",
+			"description": "ZAP warnings logged - see the zap.log file for details",
+			"statistic": "35"
+		},
+		{
+			"level": "Low",
+			"reason": "Exceeded High",
+			"site": "http://host.docker.internal:8090",
+			"key": "insight.response.slow",
+			"description": "Percentage of slow responses",
+			"statistic": "52"
 		},
 		{
 			"level": "Info",
@@ -18,7 +42,7 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.code.2xx",
 			"description": "Percentage of responses with status code 2xx",
-			"statistic": "32"
+			"statistic": "12"
 		},
 		{
 			"level": "Info",
@@ -26,7 +50,15 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.endpoint.ctype.application/json",
 			"description": "Percentage of endpoints with content type application/json",
-			"statistic": "100"
+			"statistic": "61"
+		},
+		{
+			"level": "Info",
+			"reason": "Informational",
+			"site": "http://host.docker.internal:8090",
+			"key": "insight.endpoint.ctype.text/xml",
+			"description": "Percentage of endpoints with content type text/xml",
+			"statistic": "1"
 		},
 		{
 			"level": "Info",
@@ -34,7 +66,7 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.endpoint.method.GET",
 			"description": "Percentage of endpoints with method GET",
-			"statistic": "66"
+			"statistic": "42"
 		},
 		{
 			"level": "Info",
@@ -42,7 +74,7 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.endpoint.method.POST",
 			"description": "Percentage of endpoints with method POST",
-			"statistic": "30"
+			"statistic": "51"
 		},
 		{
 			"level": "Info",
@@ -50,7 +82,7 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.endpoint.method.PUT",
 			"description": "Percentage of endpoints with method PUT",
-			"statistic": "4"
+			"statistic": "5"
 		},
 		{
 			"level": "Info",
@@ -58,15 +90,7 @@
 			"site": "http://host.docker.internal:8090",
 			"key": "insight.endpoint.total",
 			"description": "Count of total endpoints",
-			"statistic": "50"
-		},
-		{
-			"level": "Info",
-			"reason": "Exceeded Low",
-			"site": "http://host.docker.internal:8090",
-			"key": "insight.response.slow",
-			"description": "Percentage of slow responses",
-			"statistic": "23"
+			"statistic": "219"
 		}
 	],
 	"site":[ 
@@ -78,126 +102,6 @@
 			"alerts": [ 
 				{
 					"pluginid": "100000",
-					"alertRef": "100000-2",
-					"alert": "A Server Error response code was returned by the server",
-					"name": "A Server Error response code was returned by the server",
-					"riskcode": "1",
-					"confidence": "3",
-					"riskdesc": "Low (High)",
-					"desc": "<p>A response code of 500 was returned by the server.</p><p>This may indicate that the application is failing to handle unexpected input correctly.</p><p>Raised by the 'Alert on HTTP Response Code Error' script</p>",
-					"instances":[ 
-						{
-							"id": "1817",
-							"uri": "http://host.docker.internal:8090/api/productos",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
-							"method": "POST",
-							"param": "",
-							"attack": "",
-							"evidence": "500",
-							"otherinfo": ""
-						},
-						{
-							"id": "1819",
-							"uri": "http://host.docker.internal:8090/api/productos/categorias",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias ()({nombre,descripcion})",
-							"method": "POST",
-							"param": "",
-							"attack": "",
-							"evidence": "500",
-							"otherinfo": ""
-						},
-						{
-							"id": "1818",
-							"uri": "http://host.docker.internal:8090/api/productos/1",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1 ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
-							"method": "PUT",
-							"param": "",
-							"attack": "",
-							"evidence": "500",
-							"otherinfo": ""
-						}
-					],
-					"count": "3",
-					"systemic": false,
-					"solution": "",
-					"otherinfo": "",
-					"reference": "",
-					"cweid": "388",
-					"wascid": "20",
-					"sourceid": "2693"
-				},
-				{
-					"pluginid": "90004",
-					"alertRef": "90004-1",
-					"alert": "Cross-Origin-Resource-Policy Header Missing or Invalid",
-					"name": "Cross-Origin-Resource-Policy Header Missing or Invalid",
-					"riskcode": "1",
-					"confidence": "2",
-					"riskdesc": "Low (Medium)",
-					"desc": "<p>Cross-Origin-Resource-Policy header is an opt-in header designed to counter side-channels attacks like Spectre. Resource should be specifically set as shareable amongst different origins.</p>",
-					"instances":[ 
-						{
-							"id": "8",
-							"uri": "http://host.docker.internal:8090/api/productos?categoria=3&q=monitor&soloDisponibles=false",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (categoria,q,soloDisponibles)",
-							"method": "GET",
-							"param": "Cross-Origin-Resource-Policy",
-							"attack": "",
-							"evidence": "",
-							"otherinfo": ""
-						},
-						{
-							"id": "7",
-							"uri": "http://host.docker.internal:8090/api/productos/categorias",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias",
-							"method": "GET",
-							"param": "Cross-Origin-Resource-Policy",
-							"attack": "",
-							"evidence": "",
-							"otherinfo": ""
-						},
-						{
-							"id": "9",
-							"uri": "http://host.docker.internal:8090/api/productos",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
-							"method": "POST",
-							"param": "Cross-Origin-Resource-Policy",
-							"attack": "",
-							"evidence": "",
-							"otherinfo": ""
-						},
-						{
-							"id": "14",
-							"uri": "http://host.docker.internal:8090/api/productos/categorias",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias ()({nombre,descripcion})",
-							"method": "POST",
-							"param": "Cross-Origin-Resource-Policy",
-							"attack": "",
-							"evidence": "",
-							"otherinfo": ""
-						},
-						{
-							"id": "12",
-							"uri": "http://host.docker.internal:8090/api/productos/1",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1 ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
-							"method": "PUT",
-							"param": "Cross-Origin-Resource-Policy",
-							"attack": "",
-							"evidence": "",
-							"otherinfo": ""
-						}
-					],
-					"count": "5",
-					"systemic": true,
-					"solution": "<p>Ensure that the application/web server sets the Cross-Origin-Resource-Policy header appropriately, and that it sets the Cross-Origin-Resource-Policy header to 'same-origin' for all web pages.</p><p>'same-site' is considered as less secured and should be avoided.</p><p>If resources must be shared, set the header to 'cross-origin'.</p><p>If possible, ensure that the end user uses a standards-compliant and modern web browser that supports the Cross-Origin-Resource-Policy header (https://caniuse.com/mdn-http_headers_cross-origin-resource-policy).</p>",
-					"otherinfo": "",
-					"reference": "<p>https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy</p>",
-					"cweid": "693",
-					"wascid": "14",
-					"sourceid": "6"
-				},
-				{
-					"pluginid": "100000",
 					"alertRef": "100000-1",
 					"alert": "A Client Error response code was returned by the server",
 					"name": "A Client Error response code was returned by the server",
@@ -207,7 +111,7 @@
 					"desc": "<p>A response code of 404 was returned by the server.</p><p>This may indicate that the application is failing to handle unexpected input correctly.</p><p>Raised by the 'Alert on HTTP Response Code Error' script</p>",
 					"instances":[ 
 						{
-							"id": "30",
+							"id": "314",
 							"uri": "http://host.docker.internal:8090",
 							"nodeName": "http:\/\/host.docker.internal:8090",
 							"method": "GET",
@@ -217,7 +121,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1585",
+							"id": "8706",
 							"uri": "http://host.docker.internal:8090/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/",
 							"method": "GET",
@@ -227,9 +131,9 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "24",
-							"uri": "http://host.docker.internal:8090/6761802650462138498",
-							"nodeName": "http:\/\/host.docker.internal:8090\/6761802650462138498",
+							"id": "18",
+							"uri": "http://host.docker.internal:8090/240785916937177010",
+							"nodeName": "http:\/\/host.docker.internal:8090\/240785916937177010",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -237,7 +141,27 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "31",
+							"id": "8709",
+							"uri": "http://host.docker.internal:8090/actuator/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/actuator\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "19",
+							"uri": "http://host.docker.internal:8090/actuator/2874672186458128961",
+							"nodeName": "http:\/\/host.docker.internal:8090\/actuator\/2874672186458128961",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "342",
 							"uri": "http://host.docker.internal:8090/api",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api",
 							"method": "GET",
@@ -247,7 +171,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1590",
+							"id": "8710",
 							"uri": "http://host.docker.internal:8090/api/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/",
 							"method": "GET",
@@ -257,9 +181,9 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "25",
-							"uri": "http://host.docker.internal:8090/api/4798685696614062524",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/4798685696614062524",
+							"id": "20",
+							"uri": "http://host.docker.internal:8090/api/3201564229323023743",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/3201564229323023743",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -267,7 +191,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1797",
+							"id": "9823",
 							"uri": "http://host.docker.internal:8090/api/auditoria?=",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria",
 							"method": "GET",
@@ -277,7 +201,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "36",
+							"id": "363",
 							"uri": "http://host.docker.internal:8090/api/auditoria?limite=http%3A%2F%2Fwww.google.com%2F",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria (limite)",
 							"method": "GET",
@@ -287,7 +211,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1594",
+							"id": "8711",
 							"uri": "http://host.docker.internal:8090/api/auditoria/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria\/",
 							"method": "GET",
@@ -297,9 +221,9 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "26",
-							"uri": "http://host.docker.internal:8090/api/auditoria/771962756498512570",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria\/771962756498512570",
+							"id": "21",
+							"uri": "http://host.docker.internal:8090/api/auditoria/5057442586137233395",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria\/5057442586137233395",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -307,7 +231,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1596",
+							"id": "8713",
 							"uri": "http://host.docker.internal:8090/api/auditoria/resumen/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auditoria\/resumen\/",
 							"method": "GET",
@@ -317,47 +241,187 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "35",
+							"id": "366",
 							"uri": "http://host.docker.internal:8090/api/auth",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth",
 							"method": "GET",
 							"param": "",
 							"attack": "",
-							"evidence": "401",
+							"evidence": "404",
 							"otherinfo": ""
 						},
 						{
-							"id": "1597",
+							"id": "8717",
 							"uri": "http://host.docker.internal:8090/api/auth/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/",
 							"method": "GET",
 							"param": "",
 							"attack": "",
-							"evidence": "401",
+							"evidence": "404",
 							"otherinfo": ""
 						},
 						{
-							"id": "27",
-							"uri": "http://host.docker.internal:8090/api/auth/3544665475631529011",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/3544665475631529011",
+							"id": "22",
+							"uri": "http://host.docker.internal:8090/api/auth/8014286415330142237",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/8014286415330142237",
 							"method": "GET",
 							"param": "",
 							"attack": "",
-							"evidence": "401",
+							"evidence": "404",
 							"otherinfo": ""
 						},
 						{
-							"id": "1864",
+							"id": "9954",
 							"uri": "http://host.docker.internal:8090/api/auth/actuator/health",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/actuator\/health",
 							"method": "GET",
 							"param": "",
 							"attack": "",
-							"evidence": "401",
+							"evidence": "404",
 							"otherinfo": ""
 						},
 						{
-							"id": "39",
+							"id": "8716",
+							"uri": "http://host.docker.internal:8090/api/clientes/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8718",
+							"uri": "http://host.docker.internal:8090/api/clientes/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "23",
+							"uri": "http://host.docker.internal:8090/api/clientes/7495919275377249441",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/7495919275377249441",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "404",
+							"uri": "http://host.docker.internal:8090/api/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/facturacion",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8719",
+							"uri": "http://host.docker.internal:8090/api/facturacion/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/facturacion\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "24",
+							"uri": "http://host.docker.internal:8090/api/facturacion/5335251749745584308",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/facturacion\/5335251749745584308",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "428",
+							"uri": "http://host.docker.internal:8090/api/inventario",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "405",
+							"otherinfo": ""
+						},
+						{
+							"id": "8721",
+							"uri": "http://host.docker.internal:8090/api/inventario/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "434",
+							"uri": "http://host.docker.internal:8090/api/inventario/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8725",
+							"uri": "http://host.docker.internal:8090/api/inventario/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8723",
+							"uri": "http://host.docker.internal:8090/api/inventario/1/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "26",
+							"uri": "http://host.docker.internal:8090/api/inventario/1/1703511201183548278",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1\/1703511201183548278",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "25",
+							"uri": "http://host.docker.internal:8090/api/inventario/8501044957798992031",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/8501044957798992031",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8724",
+							"uri": "http://host.docker.internal:8090/api/inventario/alertas/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/alertas\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "449",
 							"uri": "http://host.docker.internal:8090/api/monitoreo",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo",
 							"method": "GET",
@@ -367,7 +431,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1599",
+							"id": "8727",
 							"uri": "http://host.docker.internal:8090/api/monitoreo/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/",
 							"method": "GET",
@@ -378,8 +442,8 @@
 						},
 						{
 							"id": "28",
-							"uri": "http://host.docker.internal:8090/api/monitoreo/5959007742564124330",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/5959007742564124330",
+							"uri": "http://host.docker.internal:8090/api/monitoreo/3905728991733383731",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/3905728991733383731",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -387,7 +451,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1601",
+							"id": "8730",
 							"uri": "http://host.docker.internal:8090/api/monitoreo/estado/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/estado\/",
 							"method": "GET",
@@ -397,7 +461,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1798",
+							"id": "9847",
 							"uri": "http://host.docker.internal:8090/api/monitoreo/historial?=",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/historial",
 							"method": "GET",
@@ -407,7 +471,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "47",
+							"id": "461",
 							"uri": "http://host.docker.internal:8090/api/monitoreo/historial?limite=http%3A%2F%2Fwww.google.com%2F",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/historial (limite)",
 							"method": "GET",
@@ -417,7 +481,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1600",
+							"id": "8729",
 							"uri": "http://host.docker.internal:8090/api/monitoreo/historial/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/monitoreo\/historial\/",
 							"method": "GET",
@@ -427,7 +491,157 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1822",
+							"id": "8753",
+							"uri": "http://host.docker.internal:8090/api/notificaciones/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/notificaciones\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8752",
+							"uri": "http://host.docker.internal:8090/api/notificaciones/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/notificaciones\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "29",
+							"uri": "http://host.docker.internal:8090/api/notificaciones/5584104067721909709",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/notificaciones\/5584104067721909709",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "483",
+							"uri": "http://host.docker.internal:8090/api/pagos",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "405",
+							"otherinfo": ""
+						},
+						{
+							"id": "8732",
+							"uri": "http://host.docker.internal:8090/api/pagos/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8733",
+							"uri": "http://host.docker.internal:8090/api/pagos/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "30",
+							"uri": "http://host.docker.internal:8090/api/pagos/762554261135225573",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/762554261135225573",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "495",
+							"uri": "http://host.docker.internal:8090/api/pagos/pedido",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/pedido",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8734",
+							"uri": "http://host.docker.internal:8090/api/pagos/pedido/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/pedido\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8735",
+							"uri": "http://host.docker.internal:8090/api/pagos/pedido/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/pedido\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "31",
+							"uri": "http://host.docker.internal:8090/api/pagos/pedido/6595941031436256443",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/pedido\/6595941031436256443",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8736",
+							"uri": "http://host.docker.internal:8090/api/pedidos/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8737",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "33",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/1147988997438208759",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/1147988997438208759",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "32",
+							"uri": "http://host.docker.internal:8090/api/pedidos/4777437063561971940",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/4777437063561971940",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "9927",
 							"uri": "http://host.docker.internal:8090/api/productos?categoria=3&q=monitor&=",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (categoria,q)",
 							"method": "GET",
@@ -437,7 +651,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "54",
+							"id": "527",
 							"uri": "http://host.docker.internal:8090/api/productos?categoria=http%3A%2F%2Fwww.google.com%2F&q=monitor&soloDisponibles=false",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (categoria,q,soloDisponibles)",
 							"method": "GET",
@@ -447,7 +661,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1816",
+							"id": "9894",
 							"uri": "http://host.docker.internal:8090/api/productos?categoria=3&=&soloDisponibles=false",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (categoria,soloDisponibles)",
 							"method": "GET",
@@ -457,7 +671,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1803",
+							"id": "9868",
 							"uri": "http://host.docker.internal:8090/api/productos?=&q=monitor&soloDisponibles=false",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (q,soloDisponibles)",
 							"method": "GET",
@@ -467,7 +681,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1603",
+							"id": "8739",
 							"uri": "http://host.docker.internal:8090/api/productos/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/",
 							"method": "GET",
@@ -477,7 +691,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1602",
+							"id": "8741",
 							"uri": "http://host.docker.internal:8090/api/productos/1/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1\/",
 							"method": "GET",
@@ -487,9 +701,9 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "29",
-							"uri": "http://host.docker.internal:8090/api/productos/8370267959800866208",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/8370267959800866208",
+							"id": "34",
+							"uri": "http://host.docker.internal:8090/api/productos/1687348983133472908",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1687348983133472908",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -497,7 +711,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1604",
+							"id": "8742",
 							"uri": "http://host.docker.internal:8090/api/productos/categorias/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias\/",
 							"method": "GET",
@@ -507,7 +721,157 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "2",
+							"id": "518",
+							"uri": "http://host.docker.internal:8090/api/registro",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8745",
+							"uri": "http://host.docker.internal:8090/api/registro/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "35",
+							"uri": "http://host.docker.internal:8090/api/registro/5338870401787984698",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/5338870401787984698",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8744",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "36",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/4569694110901831222",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/4569694110901831222",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8743",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/techretail-producto/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/techretail-producto\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8747",
+							"uri": "http://host.docker.internal:8090/api/usuarios/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "533",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8749",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "38",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1/177254173337246366",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1\/177254173337246366",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "37",
+							"uri": "http://host.docker.internal:8090/api/usuarios/8384182617381477272",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/8384182617381477272",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "541",
+							"uri": "http://host.docker.internal:8090/ws",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8750",
+							"uri": "http://host.docker.internal:8090/ws/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "39",
+							"uri": "http://host.docker.internal:8090/ws/2528456728058259917",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/2528456728058259917",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8751",
+							"uri": "http://host.docker.internal:8090/ws/facturacion.wsdl/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion.wsdl\/",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "1",
 							"uri": "http://host.docker.internal:8090/api/auth/login",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/login ()({usuario,password})",
 							"method": "POST",
@@ -517,7 +881,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1591",
+							"id": "8693",
 							"uri": "http://host.docker.internal:8090/api/auth/login/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/login\/ ()({usuario,password})",
 							"method": "POST",
@@ -537,7 +901,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "93",
+							"id": "177",
 							"uri": "http://host.docker.internal:8090/api/auth/registro",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/registro ()({usuario,password,nombre})",
 							"method": "POST",
@@ -547,7 +911,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1592",
+							"id": "8689",
 							"uri": "http://host.docker.internal:8090/api/auth/registro/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/registro\/ ()({usuario,password,nombre})",
 							"method": "POST",
@@ -557,7 +921,167 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "91",
+							"id": "179",
+							"uri": "http://host.docker.internal:8090/api/clientes",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "48",
+							"uri": "http://host.docker.internal:8090/api/clientes",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "409",
+							"otherinfo": ""
+						},
+						{
+							"id": "8704",
+							"uri": "http://host.docker.internal:8090/api/clientes/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/ ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "40",
+							"uri": "http://host.docker.internal:8090/api/facturacion/boletas",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/facturacion\/boletas ()({ruc,monto,descripcion,idPedido})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8688",
+							"uri": "http://host.docker.internal:8090/api/facturacion/boletas/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/facturacion\/boletas\/ ()({ruc,monto,descripcion,idPedido})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "47",
+							"uri": "http://host.docker.internal:8090/api/inventario",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario ()({idProducto,idTienda,stock,stockMinimo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2148",
+							"uri": "http://host.docker.internal:8090/api/inventario",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario ()({idProducto,idTienda,stock,stockMinimo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "409",
+							"otherinfo": ""
+						},
+						{
+							"id": "8691",
+							"uri": "http://host.docker.internal:8090/api/inventario/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/ ()({idProducto,idTienda,stock,stockMinimo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "55",
+							"uri": "http://host.docker.internal:8090/api/pagos",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos ()({idPedido,monto,metodo,numeroTarjeta,titular,vencimiento,cvv})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8700",
+							"uri": "http://host.docker.internal:8090/api/pagos/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pagos\/ ()({idPedido,monto,metodo,numeroTarjeta,titular,vencimiento,cvv})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "53",
+							"uri": "http://host.docker.internal:8090/api/pedidos",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos ()({idCliente,items:[{idProducto,idTienda,cantidad}],metodoPago,ruc,numeroTarjeta,marca,cuotas,titular,vencimiento,cvv,pago:{numeroTarjeta,marca,cuotas,titular,vencimiento,cvv}})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10",
+							"uri": "http://host.docker.internal:8090/api/pedidos",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos ()({idCliente,items:[{idProducto,idTienda,cantidad}],metodoPago,ruc,numeroTarjeta,marca,cuotas,titular,vencimiento,cvv,pago:{numeroTarjeta,marca,cuotas,titular,vencimiento,cvv}})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8692",
+							"uri": "http://host.docker.internal:8090/api/pedidos/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/ ()({idCliente,items:[{idProducto,idTienda,cantidad}],metodoPago,ruc,numeroTarjeta,marca,cuotas,titular,vencimiento,cvv,pago:{numeroTarjeta,marca,cuotas,titular,vencimiento,cvv}})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "8775",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/devolucion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/devolucion ()({motivo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "46",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/devolucion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/devolucion ()({motivo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "409",
+							"otherinfo": ""
+						},
+						{
+							"id": "8695",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/devolucion/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/devolucion\/ ()({motivo})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "535",
 							"uri": "http://host.docker.internal:8090/api/productos",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
 							"method": "POST",
@@ -567,7 +1091,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1587",
+							"id": "8701",
 							"uri": "http://host.docker.internal:8090/api/productos/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/ ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
 							"method": "POST",
@@ -577,7 +1101,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1426",
+							"id": "7723",
 							"uri": "http://host.docker.internal:8090/api/productos/categorias",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias ()({nombre,descripcion})",
 							"method": "POST",
@@ -587,7 +1111,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1589",
+							"id": "8698",
 							"uri": "http://host.docker.internal:8090/api/productos/categorias/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias\/ ()({nombre,descripcion})",
 							"method": "POST",
@@ -597,7 +1121,37 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1178",
+							"id": "41",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios ()({nombre,url,descripcion,protocolo,formato,wsdl,version,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "198",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios ()({nombre,url,descripcion,protocolo,formato,wsdl,version,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "409",
+							"otherinfo": ""
+						},
+						{
+							"id": "8697",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/ ()({nombre,url,descripcion,protocolo,formato,wsdl,version,estado})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "6545",
 							"uri": "http://host.docker.internal:8090/computeMetadata/v1/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/computeMetadata\/v1\/ ()({usuario,password})",
 							"method": "POST",
@@ -607,7 +1161,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1172",
+							"id": "6517",
 							"uri": "http://host.docker.internal:8090/latest/meta-data/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/latest\/meta-data\/ ()({usuario,password})",
 							"method": "POST",
@@ -617,7 +1171,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1219",
+							"id": "6617",
 							"uri": "http://host.docker.internal:8090/metadata/instance",
 							"nodeName": "http:\/\/host.docker.internal:8090\/metadata\/instance ()({usuario,password})",
 							"method": "POST",
@@ -627,7 +1181,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1223",
+							"id": "6635",
 							"uri": "http://host.docker.internal:8090/metadata/v1",
 							"nodeName": "http:\/\/host.docker.internal:8090\/metadata\/v1 ()({usuario,password})",
 							"method": "POST",
@@ -637,7 +1191,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1190",
+							"id": "6569",
 							"uri": "http://host.docker.internal:8090/opc/v1/instance/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/opc\/v1\/instance\/ ()({usuario,password})",
 							"method": "POST",
@@ -647,7 +1201,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1197",
+							"id": "6580",
 							"uri": "http://host.docker.internal:8090/opc/v2/instance/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/opc\/v2\/instance\/ ()({usuario,password})",
 							"method": "POST",
@@ -657,7 +1211,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1229",
+							"id": "6650",
 							"uri": "http://host.docker.internal:8090/openstack/latest/meta_data.json",
 							"nodeName": "http:\/\/host.docker.internal:8090\/openstack\/latest\/meta_data.json ()({usuario,password})",
 							"method": "POST",
@@ -667,7 +1221,917 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "88",
+							"id": "4199",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()( response.write({0}*{1}) )",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4177",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\" response.write(208,630*898,979) \")",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6275",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"')",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2659",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\")",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5119",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\",\"<soapenv:Envelope xmlns:soapenv,cat \/etc\/passwd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5216",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\",\"<soapenv:Envelope xmlns:soapenv,type %SYSTEMROOT%\\win.ini)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10125",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"\/><xsl:value-of select)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4098",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\";print(chr(122).chr(97).chr(112).chr(95...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "16",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"<soapenv:Envelope xmlns:soapenv)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5153",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"<soapenv:Envelope xmlns:soapenv,',cat \/etc\/passwd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5251",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"<soapenv:Envelope xmlns:soapenv,',type %SYSTEMROOT%\\win.ini)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5093",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"<soapenv:Envelope xmlns:soapenv,cat \/etc\/passwd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5184",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"<soapenv:Envelope xmlns:soapenv,type %SYSTEMROOT%\\win.ini)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1809",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(\"><!--#EXEC cmd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7974",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(#set($engine)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8125",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(#{%x(sleep 15)})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8012",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(#{global.process.mainModule.require('chi...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4127",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(${@print(chr(122).chr(97).chr(112).chr(9...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8076",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(${__import__(\"subprocess\").check_output(...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2720",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()('()",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2635",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(')",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4108",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(';print(chr(122).chr(97).chr(112).chr(95...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1137",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(2672223470687598513.owasp.org)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1188",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(5;URL)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2682",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(;)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4164",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(;print(chr(122).chr(97).chr(112).chr(95)...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1789",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<!--#EXEC cmd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6299",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<!--)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7956",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<#assign ex)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7997",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<%)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10082",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10131",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<xsl:value-of select)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10104",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<xsl:value-of>)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10140",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(<xsl:variable name)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9315",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(Set-cookie: Tamper)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1207",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(URL)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8994",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(ZAP %1!s%2!s%3!s%4!s%5!s%6!s%7!s%8!s%9!s...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8978",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(ZAP%n%s%n%s%n%s%n%s%n%s%n%s%n%s%n%s%n%s%...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8958",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(ZAP)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6316",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(]]>)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8793",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(aHqwbCPDIobOqqhggdcORQktAyvIKKdcELTJkUZJ...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9377",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(any\nSet-cookie: Tamper)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9339",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(any\r\nSet-cookie: Tamper)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9385",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(any?\nSet-cookie: Tamper)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "9356",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(any?\r\nSet-cookie: Tamper)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5073",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(cat \/etc\/passwd)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5290",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(get-help)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1325",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/\\2672223470687598513.owasp.org)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "353",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/www.google.com)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "320",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/www.google.com\/)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "372",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/www.google.com\/search?q)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "333",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/www.google.com:80\/)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "383",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(http:\/\/www.google.com:80\/search?q)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1152",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(https:\/\/2672223470687598513.owasp.org)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1232",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(https:\/\/2672223470687598513.owasp.org\/?\"...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "1304",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(https:\/\/\\2672223470687598513.owasp.org)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "4219",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(response.write(208,630*898,979))",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "10116",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(system-property('xsl:vendor')\/>)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "5175",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(type %SYSTEMROOT%\\win.ini)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "430",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(www.google.com)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "401",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(www.google.com\/)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "447",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(www.google.com\/search?q)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "419",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(www.google.com:80\/)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "460",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(www.google.com:80\/search?q)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6909",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj 7700*7327 zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7054",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj#set($x)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6940",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj#{4008*1122}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6927",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj${2544*6704}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7036",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj<%)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7066",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj<p th:text)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6962",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{#1451*3965}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6917",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{7183*4132}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "6982",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{@4492*2165}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7087",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{@math key)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7021",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{{)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7112",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{{34830|add:43980}}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7000",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{{9068*1709}}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7128",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()(zj{{print \"9384\" \"2212\"}}zj)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8153",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()({system(\"sleep 15\")})",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8053",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()({{\"\".__class__.__mro__[1].__subclasses__...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "7986",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()({{)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8090",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()({{__import__(\"subprocess\").check_output(...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8034",
+							"uri": "http://host.docker.internal:8090/ws/facturacion",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion ()({{range.constructor(\"return eval(\\\"globa...)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8705",
+							"uri": "http://host.docker.internal:8090/ws/facturacion/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion\/ ()(\"<soapenv:Envelope xmlns:soapenv)",
+							"method": "POST",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "195",
+							"uri": "http://host.docker.internal:8090/api/clientes/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/1 ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "2",
+							"uri": "http://host.docker.internal:8090/api/clientes/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/1 ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "409",
+							"otherinfo": ""
+						},
+						{
+							"id": "8703",
+							"uri": "http://host.docker.internal:8090/api/clientes/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/1\/ ()({nombres,tipoDocumento,numeroDocumento,email,telefono,direccion,ciudad,estado})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "51",
+							"uri": "http://host.docker.internal:8090/api/inventario/1/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1\/1 ()({stock,stockMinimo})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8690",
+							"uri": "http://host.docker.internal:8090/api/inventario/1/1/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/inventario\/1\/1\/ ()({stock,stockMinimo})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "49",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/estado",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/estado ()({estado,motivo,numeroFactura})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8696",
+							"uri": "http://host.docker.internal:8090/api/pedidos/1/estado/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/pedidos\/1\/estado\/ ()({estado,motivo,numeroFactura})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "506",
 							"uri": "http://host.docker.internal:8090/api/productos/1",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1 ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
 							"method": "PUT",
@@ -677,7 +2141,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1588",
+							"id": "8699",
 							"uri": "http://host.docker.internal:8090/api/productos/1/",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/1\/ ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
 							"method": "PUT",
@@ -685,16 +2149,56 @@
 							"attack": "",
 							"evidence": "404",
 							"otherinfo": ""
+						},
+						{
+							"id": "17",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/techretail-producto",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/techretail-producto ()({nombre,url,descripcion,protocolo,formato,wsdl,version,estado})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8694",
+							"uri": "http://host.docker.internal:8090/api/registro/servicios/techretail-producto/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/registro\/servicios\/techretail-producto\/ ()({nombre,url,descripcion,protocolo,formato,wsdl,version,estado})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
+						},
+						{
+							"id": "189",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1/rol",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1\/rol ()({rol})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "400",
+							"otherinfo": ""
+						},
+						{
+							"id": "8707",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1/rol/",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1\/rol\/ ()({rol})",
+							"method": "PUT",
+							"param": "",
+							"attack": "",
+							"evidence": "404",
+							"otherinfo": ""
 						}
 					],
-					"count": "48",
+					"count": "208",
 					"systemic": false,
 					"solution": "",
 					"otherinfo": "",
 					"reference": "",
 					"cweid": "388",
 					"wascid": "20",
-					"sourceid": "31"
+					"sourceid": "402"
 				},
 				{
 					"pluginid": "10049",
@@ -707,9 +2211,9 @@
 					"desc": "<p>The response contents are not storable by caching components such as proxy servers. If the response does not contain sensitive, personal or user-specific information, it may benefit from being stored and cached, to improve performance.</p>",
 					"instances":[ 
 						{
-							"id": "5",
-							"uri": "http://host.docker.internal:8090/api/productos?categoria=3&q=monitor&soloDisponibles=false",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos (categoria,q,soloDisponibles)",
+							"id": "4",
+							"uri": "http://host.docker.internal:8090/api/clientes",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -717,9 +2221,9 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "4",
-							"uri": "http://host.docker.internal:8090/api/productos/categorias",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos\/categorias",
+							"id": "6",
+							"uri": "http://host.docker.internal:8090/api/clientes/1",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/clientes\/1",
 							"method": "GET",
 							"param": "",
 							"attack": "",
@@ -737,7 +2241,7 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "1",
+							"id": "5",
 							"uri": "http://host.docker.internal:8090/api/auth/registro",
 							"nodeName": "http:\/\/host.docker.internal:8090\/api\/auth\/registro ()({usuario,password,nombre})",
 							"method": "POST",
@@ -747,13 +2251,13 @@
 							"otherinfo": ""
 						},
 						{
-							"id": "6",
-							"uri": "http://host.docker.internal:8090/api/productos",
-							"nodeName": "http:\/\/host.docker.internal:8090\/api\/productos ()({nombre,descripcion,precio,idCategoria,stockReferencial,disponible})",
-							"method": "POST",
+							"id": "7",
+							"uri": "http://host.docker.internal:8090/api/usuarios/1/rol",
+							"nodeName": "http:\/\/host.docker.internal:8090\/api\/usuarios\/1\/rol ()({rol})",
+							"method": "PUT",
 							"param": "",
 							"attack": "",
-							"evidence": "no-store",
+							"evidence": "PUT ",
 							"otherinfo": ""
 						}
 					],
@@ -764,7 +2268,37 @@
 					"reference": "<p>https://datatracker.ietf.org/doc/html/rfc7234</p><p>https://datatracker.ietf.org/doc/html/rfc7231</p><p>https://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html</p>",
 					"cweid": "524",
 					"wascid": "13",
-					"sourceid": "6"
+					"sourceid": "10"
+				},
+				{
+					"pluginid": "90030",
+					"alertRef": "90030",
+					"alert": "WSDL File Detection",
+					"name": "WSDL File Detection",
+					"riskcode": "0",
+					"confidence": "2",
+					"riskdesc": "Informational (Medium)",
+					"desc": "<p>A WSDL File has been detected.</p>",
+					"instances":[ 
+						{
+							"id": "27",
+							"uri": "http://host.docker.internal:8090/ws/facturacion.wsdl",
+							"nodeName": "http:\/\/host.docker.internal:8090\/ws\/facturacion.wsdl",
+							"method": "GET",
+							"param": "",
+							"attack": "",
+							"evidence": "text/xml",
+							"otherinfo": "A WSDL File has been detected."
+						}
+					],
+					"count": "1",
+					"systemic": false,
+					"solution": "<p>Make your WSDL files visible only for technical issues (ex: testing purposes).</p>",
+					"otherinfo": "<p>A WSDL File has been detected.</p>",
+					"reference": "",
+					"cweid": "651",
+					"wascid": "13",
+					"sourceid": "47"
 				}
 			]
 		}
