@@ -94,6 +94,16 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 - **S50 — Pruebas sin Docker.** Pruebas de `POST /internal/pagos`, cliente SOAP con `MockRestServiceServer` + XXE, interceptor/decoder Feign, camino feliz, validaciones, compensaciones de stock/pago/SOAP, devolución, persistencia SQL y matriz de roles/propiedad.
 - **S51 — Cierre de P5.** Actualizar `docs/contratos/contratos-p1.md` (v4) y este documento, ejecutar `.\scripts\test-all.ps1` (10/10 módulos sin Docker) y detenerse **sin hacer commits de P5** para revisión humana.
 
+## Specs de P6
+
+- **S52 — Catálogo UDDI sobre `JdbcTemplate` (`D10`).** `V2__expand_and_seed_servicios_registro.sql` agrega `descripcion`, amplía `url`/`wsdl`/`estado` y siembra de forma determinista los 10 microservicios del ecosistema en `db_esb.servicios_registro`.
+- **S53 — Endpoints UDDI y seguridad dual.** `GET /api/registro/servicios` y `GET /api/registro/servicios/{nombre}` son públicos (`404` si no existe). `POST /api/registro/servicios` y `PUT /api/registro/servicios/{nombre}` exigen `ADMIN` o `X-Service-Key` (`ServiceKeyFilter` dual), validan URL `http`/`https` con host (`400`) y rechazan duplicados en `POST` con `409`. Ninguna ruta proxy intercepta `/api/registro/**`.
+- **S54 — Fachada REST JSON ↔ SOAP XML (`D2`).** `POST /api/facturacion/boletas` en `techretail-gateway` exige `ADMIN` o `EMPLEADO`, valida la entrada JSON (`400`), construye el sobre SOAP 1.1 hacia `SERVICIO_FACTURACION_URL/ws/facturacion` con `X-Service-Key`, parsea la respuesta con protección XXE y traduce `SOAP-ENV:Client` Fault a `400` y fallos downstream/XXE a `502`, manteniendo `/ws/facturacion` y `/ws/facturacion.wsdl` como pass-through SOAP.
+- **S55 — Simetría de seguridad y hardening `Location`/CORP.** `SecurityConfig` del Gateway restringe `PUT /api/pedidos/*/estado` y `/ws/facturacion.wsdl` a `ADMIN`/`EMPLEADO`. `LocationRewriteFilter` reescribe el origen interno de la cabecera `Location` en respuestas proxeadas hacia el origen público del Gateway. `Cross-Origin-Resource-Policy: same-origin` cubre respuestas normales y errores.
+- **S56 — Apertura pública `GET` de Swagger/OpenAPI.** Los 6 servicios REST con `springdoc` (`cliente`, `producto`, `pedido`, `pago`, `inventario`, `notificacion`) permiten `GET` sin token a `/v3/api-docs`, `/v3/api-docs/**`, `/swagger-ui/**` y `/swagger-ui.html`, sin exponerlos a través del Gateway.
+- **S57 — Pruebas sin Docker.** Pruebas de UDDI (`JdbcTemplate`/H2, roles, `X-Service-Key`, `409`, `400`, `404`), fachada SOAP (`MockRestServiceServer` + stub HTTP embebido), reescritura real de `Location` sobre proxy y `GET` vs `POST` en `/v3/api-docs`.
+- **S58 — Cierre de P6.** Actualizar `docs/contratos/contratos-p1.md` (v5) y este documento, ejecutar `.\scripts\test-all.ps1` (10/10 módulos sin Docker) y detenerse **sin hacer commits de P6**; la colección Postman, E2E con Docker y ZAP quedan reservados para P7.
+
 ## Roadmap P1–P7
 
 ### P1 — Fundaciones transversales, contratos y cierre ZAP
@@ -231,14 +241,25 @@ Objetivo: cerrar el proyecto final de Arquitectura Orientada al Servicio sobre l
 
 | ID | Tarea | Specs | Ruta | Estado |
 | --- | --- | --- | --- | --- |
-| T42 | Documentar specs y tareas de P5 en este documento | S43–S51 | inline | completada (sin commit) |
-| T43 | Pago: `POST /internal/pagos` con `idCliente`, `Idempotency-Key` y tests | S43, S50 | inline | completada (sin commit) |
-| T44 | Pedido: migración `V2`, entidades `Pedido`/`PedidoItem` y repositorio | S44 | inline | completada (sin commit) |
-| T45 | Pedido: clientes OpenFeign (`X-Service-Key` + `ErrorDecoder`) y cliente SOAP | S45 | inline | completada (sin commit) |
-| T46 | Pedido: orquestador de la saga, cálculo IGV, compensaciones y RUC | S46, S47, S48 | inline | completada (sin commit) |
-| T47 | Pedido: controller REST, devolución (`DEVUELTO`), `PUT /estado` y claim `idCliente` | S49 | inline | completada (sin commit) |
-| T48 | Pedido: suite de pruebas sin Docker (SOAP, Feign, saga, SQL y propiedad) | S50 | inline | completada (sin commit) |
-| T49 | Contratos v4, `test-all.ps1` y reporte de cierre sin commits | S51 | inline | completada (sin commit) |
+| T42 | Documentar specs y tareas de P5 en este documento | S43–S51 | inline | completada — `8ff7b22` |
+| T43 | Pago: `POST /internal/pagos` con `idCliente`, `Idempotency-Key` y tests | S43, S50 | inline | completada — `1c7fe5d` |
+| T44 | Pedido: migración `V2`, entidades `Pedido`/`PedidoItem` y repositorio | S44 | inline | completada — `886a873` |
+| T45 | Pedido: clientes OpenFeign (`X-Service-Key` + `ErrorDecoder`) y cliente SOAP | S45 | inline | completada — `886a873` |
+| T46 | Pedido: orquestador de la saga, cálculo IGV, compensaciones y RUC | S46, S47, S48 | inline | completada — `886a873` |
+| T47 | Pedido: controller REST, devolución (`DEVUELTO`), `PUT /estado` y claim `idCliente` | S49 | inline | completada — `886a873` |
+| T48 | Pedido: suite de pruebas sin Docker (SOAP, Feign, saga, SQL y propiedad) | S50 | inline | completada — `886a873` |
+| T49 | Contratos v4, `test-all.ps1` y reporte de cierre sin commits | S51 | inline | completada — `8ff7b22` |
+
+## Tasks de P6
+
+| ID | Tarea | Specs | Ruta | Estado |
+| --- | --- | --- | --- | --- |
+| T50 | Documentar specs y tareas de P6 en este documento | S52–S58 | inline | completada (sin commit) |
+| T51 | Gateway: migración `V2` + seed de 10 servicios, repositorio `JdbcTemplate`, servicio y controller UDDI + tests | S52, S53, S57 | inline | completada (sin commit) |
+| T52 | Gateway: fachada `POST /api/facturacion/boletas` (JSON ↔ SOAP 1.1 sin XXE) + tests con stub HTTP | S54, S57 | inline | completada (sin commit) |
+| T53 | Gateway: simetría `PUT /api/pedidos/*/estado`, `LocationRewriteFilter`, `/ws/facturacion.wsdl` y CORP + tests | S55, S57 | inline | completada (sin commit) |
+| T54 | Servicios REST: apertura pública `GET` de `/v3/api-docs/**` y `/swagger-ui/**` + prueba | S56, S57 | inline | completada (sin commit) |
+| T55 | Contratos v5, `test-all.ps1` y reporte de cierre sin commits | S58 | inline | completada (sin commit) |
 
 ## Log
 
@@ -655,3 +676,53 @@ Por favor, confirma que leíste la estructura y el contexto, y dame un resumen b
 3. **Registro UDDI (`servicios_registro` en `db_esb`, D10).** El gateway usa `JdbcTemplate` (sin JPA ni R2DBC); el registro de servicios debe implementarse con `JdbcTemplate` + migración Flyway en `techretail-gateway` atendiendo localmente `/api/registro/servicios` (`GET` público, `POST`/`PUT` solo `ADMIN`).
 4. **Fachada REST JSON ↔ SOAP XML en el Gateway (si aplica en P6).** `/ws/facturacion` ya está enrutado como SOAP puro para `ADMIN`/`EMPLEADO`; si en P6 se expone una fachada JSON en el gateway (p. ej. `POST /api/facturacion`), el gateway no debe reenviarla por el filtro proxy de `/ws/**` sino traducir internamente JSON ↔ sobre SOAP hacia `SERVICIO_FACTURACION_URL` reutilizando `ADMIN`/`EMPLEADO` o `X-Service-Key`.
 5. **Visibilidad de Swagger / OpenAPI (`springdoc`).** Sigue pendiente decidir en P6 (Obs 4 de P1) si `/v3/api-docs` y `/swagger-ui/**` se abren públicamente o permanecen autenticados para la entrega final.
+
+### L12 — Consolidación de P5 y ejecución/cierre de P6 (UDDI, fachada SOAP, hardening y Swagger)
+
+**P5 consolidado en Git primero.** Antes de tocar P6, los cambios de P5 se commitearon en 3 bloques lógicos sobre `feature/proyecto-final` con árbol limpio:
+
+| Commit | Contenido |
+| --- | --- |
+| `1c7fe5d` | `feat(pago)`: `POST /internal/pagos` con `idCliente` explícito e `Idempotency-Key` |
+| `886a873` | `feat(pedido)`: migración `V2`, clientes OpenFeign/SOAP, saga con compensaciones y pruebas |
+| `8ff7b22` | `docs(contracts)`: contratos v4 y cierre `L11` de P5 |
+
+**Implementado en P6 (sin commits, todo en el working tree):**
+
+- **Catálogo UDDI sobre `JdbcTemplate` (`D10`, `S52`, `S53`).**
+  - `V2__expand_and_seed_servicios_registro.sql` alinea `servicios_registro` con el contrato (`descripcion`, `url`/`wsdl` ampliados, `estado` `VARCHAR(15)`) y siembra de forma determinista los 10 microservicios del ecosistema en estado `ACTIVO`.
+  - `ServicioRegistroRepository`, `ServicioRegistroService`, `ServicioRegistroController` (`GET /api/registro/servicios`, `GET /api/registro/servicios/{nombre}`, `POST /api/registro/servicios`, `PUT /api/registro/servicios/{nombre}`) y `ServiceKeyFilter` dual (`ADMIN` o `X-Service-Key`). Validación estricta de URL `http`/`https` con host, `404` si no existe, `409` en duplicado y manejador acotado `ApiExceptionHandler` que no interfiere con el `/error` dispatch de `MonitoreoAuditoriaController`.
+- **Fachada REST JSON ↔ SOAP XML en el Gateway (`D2`, `S54`).**
+  - `FacturacionFacadeController` (`POST /api/facturacion/boletas`) y `FacturacionSoapFacadeClient` para `ADMIN`/`EMPLEADO`: valida JSON (`400`), construye sobre SOAP 1.1 hacia `SERVICIO_FACTURACION_URL/ws/facturacion` con `X-Service-Key`, parsea la respuesta con `DocumentBuilderFactory` blindado contra XXE y mapea `SOAP-ENV:Client` Fault a `400` y fallos downstream/XXE a `502`. `/ws/facturacion` y `/ws/facturacion.wsdl` continúan como pass-through SOAP directo.
+  - `ServiceDestinationResolver` incorpora `/api/facturacion`, `/api/usuarios` y `/api/auditoria` para trazabilidad completa en `auditoria_logs`.
+- **Hardening del ESB y apertura `GET` de Swagger (`S55`, `S56`).**
+  - `SecurityConfig` del Gateway exige `ADMIN`/`EMPLEADO` también en `PUT /api/pedidos/*/estado` y `/ws/facturacion.wsdl`, y mantiene `/v3/api-docs` y `/swagger-ui` cerrados en `:8090`.
+  - `LocationRewriteFilter` envuelve `HttpServletResponse` antes del commit para reescribir el origen interno del microservicio en la cabecera `Location` hacia el origen público del Gateway, preservando ruta, query y fragmento sin exponer `/internal/**`.
+  - Los 6 servicios REST con `springdoc` (`cliente`, `producto`, `pedido`, `pago`, `inventario`, `notificacion`) habilitan acceso público únicamente por `GET` a `/v3/api-docs`, `/v3/api-docs/**`, `/swagger-ui/**` y `/swagger-ui.html`.
+- **Contratos v5.** `docs/contratos/contratos-p1.md` actualizado con la fachada `POST /api/facturacion/boletas`, el contrato UDDI definitivo y la matriz de seguridad consolidada.
+
+**Verificación por módulo (sin Docker):**
+
+| Módulo | P5 | P6 |
+| --- | ---: | ---: |
+| techretail-gateway | 27 | **40** |
+| techretail-autenticacion | 40 | 40 |
+| techretail-producto | 40 | 40 |
+| techretail-monitoreo | 25 | 25 |
+| techretail-cliente | 27 | 27 |
+| techretail-pedido | 26 | **27** |
+| techretail-pago | 35 | 35 |
+| techretail-inventario | 29 | 29 |
+| techretail-notificacion | 31 | 31 |
+| techretail-facturacion-sunat | 27 | 27 |
+| **Total** | **307** | **321** |
+
+- Nuevas pruebas en P6: **14** (gateway +13: 5 de UDDI, 5 de fachada SOAP y 3 de reescritura de `Location` / hardening; pedido +1 de `GET` público vs `POST` bloqueado en `/v3/api-docs`).
+
+**Pendientes exactos para P7 (cierre y validación con infraestructura):**
+
+1. **Consolidación Git de P6:** crear los commits lógicos de P6 una vez revisado este corte.
+2. **Higiene transversal menor (Obs 1 de P1):** excluir `UserDetailsServiceAutoConfiguration` en los módulos stateless para suprimir el password generado en consola al arrancar.
+3. **Pruebas E2E con Docker real:** levantar `postgres`, `rabbitmq` y `jaeger`, verificar que `techretail-monitoreo` sondee en `UP` los servicios, ejecutar el flujo completo de compra por el Gateway (`:8090` → Auth → Cliente → Producto → Inventario → Pedido → Pago → Facturación SOAP → evento RabbitMQ → Notificación + Auditoría + UDDI + fachada `/api/facturacion/boletas`) y verificar trazas distribuidas en Jaeger (`:16686`).
+4. **Colección Postman final y artefactos WSDL/XSD (`docs/`):** publicar la colección Postman ejecutable con variables/tests automatizados para todos los roles y flujos (feliz, compensaciones, UDDI, fachada SOAP, auditoría y monitoreo) y verificar copia actualizada de `docs/wsdl`.
+5. **Reescaneo OWASP ZAP y checklist final de entrega:** correr ZAP contra el Gateway `:8090` confirmando 0 alertas altas/medias (`CORP`, `Location` reescrita, `400`/`409` sin fugas, Swagger no expuesto en el borde) y cerrar el documento final del proyecto.

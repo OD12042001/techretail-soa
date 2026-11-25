@@ -1,4 +1,4 @@
-# Contratos congelados — Fase P1 (v4, con P2–P5 aplicadas)
+# Contratos congelados — Fase P1 (v5, con P2–P6 aplicadas)
 
 Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquier cambio de forma, nombre de campo, código de estado o semántica requiere una decisión explícita y una nueva versión de este archivo.
 
@@ -7,6 +7,8 @@ Este documento fija los contratos que las fases P2–P7 deben respetar. Cualquie
 > **v3 (P3–P4):** Se incorporan las precisiones de Pago (idempotencia, consulta por pedido y rutas internas) y Facturación SOAP (`X-Service-Key` dual en `/ws/**`), el sobre común de eventos RabbitMQ `{eventId, tipo, version, timestamp, payload}` con `TypePrecedence.INFERRED`, la topología con DLX/DLQ (`techretail.dlq`) + reintentos acotados sin reencolado infinito, y el contrato REST e idempotencia de `techretail-notificacion`.
 >
 > **v4 (P5):** Se cierra el contrato definitivo de `techretail-pedido` (saga síncrona en un solo paso, cálculo con IGV incluido, compensaciones, correlación de referencias, devolución a `DEVUELTO` y actualización administrativa de estado) y se incorpora `POST /internal/pagos` en `techretail-pago`.
+>
+> **v5 (P6):** Se cierran el catálogo UDDI sobre `JdbcTemplate` en el Gateway (`GET /api/registro/servicios`, `GET /api/registro/servicios/{nombre}`, `POST` y `PUT` protegidos por `ADMIN` o `X-Service-Key` con seed determinista de los 10 servicios), la fachada REST JSON ↔ SOAP XML (`POST /api/facturacion/boletas`), la reescritura del header `Location` en respuestas proxeadas, la simetría de `PUT /api/pedidos/*/estado` y la apertura pública `GET` de Swagger/OpenAPI en los 6 servicios REST con `springdoc`.
 
 ## Convenciones comunes
 
@@ -436,36 +438,79 @@ Respuesta `201`:
 - **SOAP Fault.** `ruc` que no sea exactamente 11 dígitos, `monto` nulo o no positivo, o `descripcion` vacía producen un fault de cliente con razón `Solicitud de factura invalida` y un `<fac:detalle>` con el campo inválido. HTTP `500`, `faultcode` `SOAP-ENV:Client`. No se persiste nada.
 - **Seguridad de invocación.** `/ws/**` acepta JWT `ADMIN`/`EMPLEADO` **o** `X-Service-Key`; la clave autentica como servicio interno (`ROLE_SERVICIO`) para que Pedido pueda emitir facturas en P5 sin reutilizar el JWT de un `CLIENTE`. Sin credenciales → `401`; `CLIENTE` → `403`; clave inválida → `401`.
 
-## Registro de servicios (UDDI-like)
+### Fachada REST JSON ↔ SOAP XML en el Gateway: `POST /api/facturacion/boletas` — ADMIN, EMPLEADO
+
+Expuesta localmente en `techretail-gateway` sin colisionar con el pass-through SOAP `/ws/facturacion`. Traduce JSON → sobre SOAP 1.1 → `SERVICIO_FACTURACION_URL/ws/facturacion` (con `X-Service-Key`) → parseo DOM seguro (XXE deshabilitado) → JSON:
+
+```json
+{
+  "ruc": "20123456780",
+  "monto": 350.50,
+  "descripcion": "Monitor 27 pulgadas",
+  "idPedido": 1001
+}
+```
+
+Respuesta `200`:
+
+```json
+{
+  "numeroFactura": "F001-00000101",
+  "estado": "EMITIDA",
+  "fechaEmision": "2026-11-24",
+  "ruc": "20123456780",
+  "monto": 350.50,
+  "idPedido": 1001
+}
+```
+
+- `idPedido` es opcional; `ruc` exige 11 dígitos; `monto > 0`; `descripcion` no vacía.
+- Validación de entrada o `SOAP-ENV:Client` Fault downstream → `400` (`ApiError`); indisponibilidad downstream, XML inválido o `SOAP-ENV:Server` Fault → `502` (`ApiError`); `CLIENTE` → `403`; sin token → `401`.
+
+## Registro de servicios (UDDI-like, D10)
+
+Atendido localmente en `techretail-gateway` sobre `db_esb.servicios_registro` (`JdbcTemplate` + migración `V2` con seed determinista de los 10 servicios del ecosistema). El enlace de enrutamiento del BUS permanece estático y explícito en `application.properties`.
 
 ### `GET /api/registro/servicios` — público
 
 ```json
 [
   {
-    "id": 1,
+    "id": 2,
     "nombre": "techretail-producto",
-    "url": "http://techretail-producto:8082",
-    "descripcion": "Catalogo de productos",
+    "url": "http://localhost:8082",
+    "descripcion": "Catalogo de productos y categorias",
+    "protocolo": "REST",
+    "formato": "JSON",
+    "wsdl": null,
     "version": "1.0",
-    "estado": "ACTIVO"
+    "estado": "ACTIVO",
+    "fechaRegistro": "2026-11-24T08:00:00"
   }
 ]
 ```
 
-### `POST /api/registro/servicios` — ADMIN
+### `GET /api/registro/servicios/{nombre}` — público
+
+- Devuelve el servicio coincidente (`200`) o `404` (`ApiError`) si no existe.
+
+### `POST /api/registro/servicios` — ADMIN o `X-Service-Key`
 
 ```json
 {
-  "nombre": "techretail-pedido",
-  "url": "http://techretail-pedido:8083",
-  "descripcion": "Orquestador de pedidos",
+  "nombre": "techretail-analitica",
+  "url": "http://localhost:8095",
+  "descripcion": "Analitica de ventas",
+  "protocolo": "REST",
+  "formato": "JSON",
   "version": "1.0"
 }
 ```
 
+- Respuesta `201` con el registro completo.
+- `url` (y `wsdl` si se envía) debe ser `http` o `https` con host válido (`400` si no cumple).
 - `nombre` único; duplicado → `409`.
-- `estado` ∈ `ACTIVO | INACTIVO`.
+- `PUT /api/registro/servicios/{nombre}` (`ADMIN` o `X-Service-Key`) permite actualizar metadatos o alternar `estado ∈ ACTIVO | INACTIVO` (`200`, o `404` si no existe).
 
 ## Matriz de seguridad
 
@@ -475,17 +520,22 @@ Respuesta `201`:
 | `GET /api/productos/**` | sí | sí | sí | sí |
 | `POST/PUT /api/productos/**` | no | no | no | sí |
 | `/api/clientes/**` | no | propio | sí | sí |
-| `/api/pedidos/**` | no | propio | sí | sí |
+| `/api/pedidos/**` (`GET`/`POST`/`devolucion`) | no | propio | sí | sí |
+| `PUT /api/pedidos/{id}/estado` | no | no | sí | sí |
 | `/api/pagos/**` | no | propio | no | sí |
 | `/api/inventario/**` | no | no | sí | sí |
 | `/api/notificaciones/**` | no | propio | sí | sí |
-| `/ws/facturacion/**` | no | no | sí | sí |
+| `/ws/facturacion`, `/ws/facturacion/**`, `/ws/facturacion.wsdl` | no | no | sí | sí |
+| `POST /api/facturacion/boletas` | no | no | sí | sí |
 | `/api/monitoreo/**`, `/api/auditoria/**` | no | no | sí | sí |
 | `/api/usuarios/**` | no | no | no | sí |
-| `/api/registro/servicios` GET | sí | sí | sí | sí |
-| `/api/registro/servicios` POST | no | no | no | sí |
+| `GET /api/registro/servicios`, `GET /api/registro/servicios/{nombre}` | sí | sí | sí | sí |
+| `POST/PUT /api/registro/servicios/**` | no | no | no | sí (o `X-Service-Key`) |
+| `GET /v3/api-docs/**`, `GET /swagger-ui/**` (directo en REST) | sí | sí | sí | sí |
 | `/internal/**` | no | no | no | no (solo `X-Service-Key`) |
 
 En P3 se suman dos precisiones sobre esta matriz: `/ws/facturacion/**` también acepta `X-Service-Key` (identidad de servicio, pensada para Pedido en P5) y `/api/pagos/**` expone además `GET /api/pagos/pedido/{idPedido}` con la misma regla de propiedad que `GET /api/pagos/{id}`.
 
 En P4 se implementa `/api/notificaciones/**`: exige JWT, `ADMIN`/`EMPLEADO` ven todo y un `CLIENTE` solo sus filas según el claim `idCliente`; sin ese claim responde `403`. Las notificaciones de `stock.bajo` no tienen cliente y solo las ven `ADMIN`/`EMPLEADO`.
+
+En P6 el Gateway reescribe la cabecera `Location` de respuestas proxeadas para sustituir el host/puerto interno del microservicio por el origen público del Gateway, mantiene `Cross-Origin-Resource-Policy: same-origin` en todas sus respuestas y **no** expone `/v3/api-docs` ni `/swagger-ui` en `:8090` (solo quedan accesibles por `GET` directo en los 6 microservicios REST con `springdoc`).
