@@ -2,6 +2,7 @@ package com.techretail.techretail_pedido;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,6 +62,15 @@ class SeguridadTests {
         String ajeno = TokensDePrueba.bearer("CLIENTE", TokensDePrueba.SECRETO_AJENO, emisor, 1);
         mockMvc.perform(get("/api/pedidos/1")
                 .header(HttpHeaders.AUTHORIZATION, ajeno))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void swaggerYOpenApiPermitenSoloGetSinToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/v3/api-docs"))
                 .andExpect(status().isUnauthorized());
     }
 }

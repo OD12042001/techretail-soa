@@ -38,6 +38,7 @@ public class SecurityConfig {
                         // filtro JWT; sin esta excepcion un 400/404 real se respondia como 401.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/pedidos/*/estado").hasAnyRole("ADMIN", "EMPLEADO")
                         .requestMatchers("/api/pedidos/**").authenticated()
                         // Las rutas /internal/** se incorporan en P4 con X-Service-Key (D3).
