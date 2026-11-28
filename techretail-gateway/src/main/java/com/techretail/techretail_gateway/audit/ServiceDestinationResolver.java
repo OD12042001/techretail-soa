@@ -24,8 +24,11 @@ public class ServiceDestinationResolver {
         destinos.put("/api/inventario", "techretail-inventario");
         destinos.put("/api/notificaciones", "techretail-notificacion");
         destinos.put("/ws/facturacion", "techretail-facturacion-sunat");
+        destinos.put("/api/facturacion", "techretail-facturacion-sunat");
         destinos.put("/api/auth", "techretail-autenticacion");
+        destinos.put("/api/usuarios", "techretail-autenticacion");
         destinos.put("/api/monitoreo", "techretail-monitoreo");
+        destinos.put("/api/auditoria", "techretail-gateway");
         destinos.put("/api/registro", "techretail-gateway");
         return Collections.unmodifiableMap(destinos);
     }

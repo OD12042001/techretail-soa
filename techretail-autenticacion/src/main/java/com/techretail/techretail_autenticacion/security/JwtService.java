@@ -44,6 +44,15 @@ public class JwtService {
      * Firma un token para el usuario autenticado.
      */
     public String emitir(String usuario, Rol rol, Long idUsuario) {
+        return emitir(usuario, rol, idUsuario, null);
+    }
+
+    /**
+     * Firma un token e incluye el claim {@code idCliente} cuando la cuenta
+     * tiene un cliente de negocio asociado. Si es {@code null}, el claim no se
+     * emite: el token de un ADMIN o EMPLEADO no inventa una propiedad.
+     */
+    public String emitir(String usuario, Rol rol, Long idUsuario, Long idCliente) {
         Instant ahora = Instant.now();
         Instant expiracion = ahora.plus(properties.getExpirationMinutes(), ChronoUnit.MINUTES);
 
@@ -55,6 +64,9 @@ public class JwtService {
                 .setExpiration(Date.from(expiracion));
         if (idUsuario != null) {
             constructor.claim(JwtClaims.ID_USUARIO, idUsuario);
+        }
+        if (idCliente != null) {
+            constructor.claim(JwtClaims.ID_CLIENTE, idCliente);
         }
         return constructor.signWith(signingKey, SignatureAlgorithm.HS256).compact();
     }
@@ -90,13 +102,19 @@ public class JwtService {
                 idUsuario = numero.longValue();
             }
 
-            return Optional.of(new TokenValidado(usuario, rol.get(), idUsuario,
+            Long idCliente = null;
+            Object idClienteClaim = claims.get(JwtClaims.ID_CLIENTE);
+            if (idClienteClaim instanceof Number numero) {
+                idCliente = numero.longValue();
+            }
+
+            return Optional.of(new TokenValidado(usuario, rol.get(), idUsuario, idCliente,
                     claims.getExpiration().toInstant()));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }
     }
 
-    public record TokenValidado(String usuario, Rol rol, Long idUsuario, Instant expiraEn) {
+    public record TokenValidado(String usuario, Rol rol, Long idUsuario, Long idCliente, Instant expiraEn) {
     }
 }

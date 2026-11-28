@@ -111,7 +111,7 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalStateException(
                         "El usuario " + cuenta.getUsuario() + " tiene un rol fuera del catalogo"));
 
-        String token = jwtService.emitir(cuenta.getUsuario(), rol, cuenta.getId());
+        String token = jwtService.emitir(cuenta.getUsuario(), rol, cuenta.getId(), cuenta.getIdCliente());
 
         return new LoginResponse(token, "Bearer", jwtProperties.getExpirationMinutes() * 60,
                 rol.name(), cuenta.getId(), cuenta.getNombre());

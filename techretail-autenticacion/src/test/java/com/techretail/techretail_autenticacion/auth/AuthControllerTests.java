@@ -172,6 +172,32 @@ class AuthControllerTests {
     }
 
     @Test
+    void loginIncluyeIdClienteCuandoLaCuentaTieneCliente() throws Exception {
+        registrar("con.cliente@techretail.pe", PASSWORD, "Con Cliente");
+        jdbcTemplate.update("UPDATE usuarios SET id_cliente = ? WHERE usuario = ?",
+                42L, "con.cliente@techretail.pe");
+
+        JsonNode cuerpo = leer(login("con.cliente@techretail.pe", PASSWORD));
+        String token = cuerpo.get("token").asText();
+
+        assertThat(jwtService.validar(token))
+                .hasValueSatisfying(validado -> assertThat(validado.idCliente()).isEqualTo(42L));
+        assertThat(claims(token).get("idCliente", Number.class).longValue()).isEqualTo(42L);
+    }
+
+    @Test
+    void loginOmiteIdClienteCuandoLaCuentaNoTieneCliente() throws Exception {
+        registrar("sin.cliente@techretail.pe", PASSWORD, "Sin Cliente");
+
+        JsonNode cuerpo = leer(login("sin.cliente@techretail.pe", PASSWORD));
+        String token = cuerpo.get("token").asText();
+
+        assertThat(jwtService.validar(token))
+                .hasValueSatisfying(validado -> assertThat(validado.idCliente()).isNull());
+        assertThat(claims(token).get("idCliente")).isNull();
+    }
+
+    @Test
     void elRechazoDeCredencialesNoRevelaSiElUsuarioExiste() throws Exception {
         registrar("existente@techretail.pe", PASSWORD, "Existente");
 

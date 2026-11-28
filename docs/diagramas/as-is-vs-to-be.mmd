@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph ASIS["AS-IS: operacion actual de TechRetail"]
+        A1["Canales dispersos<br/>tienda, telefono, WhatsApp"]
+        A2["ERP / PHP monolitico"]
+        A3["Excel, correos y stock manual"]
+        A4["Facturacion manual ante SUNAT"]
+        A5["Sin trazabilidad central<br/>ni descubrimiento de servicios"]
+        A1 --> A2 --> A3 --> A4 --> A5
+    end
+
+    subgraph TOBE["TO-BE: TechRetail SOA"]
+        B1["Clientes, empleados y ADMIN<br/>Postman / ZAP / frontends"]
+        B2["BUS / Gateway :8090<br/>JWT, auditoria, UDDI y fachada JSON-SOAP"]
+        B3["10 servicios autonomos<br/>una base de datos por servicio"]
+        B4["RabbitMQ<br/>eventos pedido.confirmado, pago.aprobado, stock.bajo"]
+        B5["Facturacion SOAP contract-first<br/>WSDL en /ws/facturacion.wsdl"]
+        B6["Jaeger :16686<br/>trazas OTLP y traceparent W3C"]
+        B1 --> B2 --> B3
+        B3 --> B4
+        B3 --> B5
+        B2 -.-> B6
+        B3 -.-> B6
+    end
+
+    ASIS -.->|"migracion incremental<br/>sin big bang"| TOBE
+
+    classDef asis fill:#f8d7da,stroke:#dc3545,color:#721c24;
+    classDef tobe fill:#d4edda,stroke:#28a745,color:#155724;
+    class A1,A2,A3,A4,A5 asis;
+    class B1,B2,B3,B4,B5,B6 tobe;

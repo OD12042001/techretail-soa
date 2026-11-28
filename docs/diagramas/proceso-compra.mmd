@@ -1,0 +1,68 @@
+flowchart TD
+    subgraph CLIENTE["Cliente / Postman"]
+        C1["Login y obtiene JWT"]
+        C2["POST /api/pedidos<br/>idCliente + items + tarjeta"]
+        C3["Recibe estado final"]
+    end
+
+    subgraph BUS["BUS / Gateway :8090"]
+        G1["Valida JWT, expiracion y rol"]
+        G2["Audita en db_esb (asincrono)"]
+        G3["Enruta a Pedido"]
+    end
+
+    subgraph PEDIDO["Pedido :8083 - orquestador de la saga"]
+        P1["Valida cliente ACTIVO"]
+        P2["Consulta catalogo y calcula subtotal, IGV y total"]
+        P3["Persiste pedido PENDIENTE"]
+        P4{"Reserva de stock?"}
+        P5["Marca CANCELADO y responde 409 STOCK_INSUFICIENTE"]
+        P6{"Pago aprobado?"}
+        P7["Libera reserva y marca PAGO_RECHAZADO"]
+        P8["Confirma reserva"]
+        P9{"Factura EMITIDA?"}
+        P10["Marca FACTURACION_PENDIENTE"]
+        P11["Marca FACTURADO"]
+        P12["Publica pedido.confirmado"]
+    end
+
+    subgraph INV["Inventario :8085"]
+        I1["Reserva atomica<br/>stock disponible >= cantidad"]
+        I2["Confirma o libera reserva"]
+        I3["Evalua stock bajo y crea alerta"]
+    end
+
+    subgraph PAGO["Pago :8084"]
+        PA1["Simulador determinista<br/>0000 APROBADO / 0001 RECHAZADO"]
+    end
+
+    subgraph FACT["Facturacion SUNAT :8087"]
+        F1["SOAP FacturaRequest"]
+        F2["Mock SUNAT<br/>RUC termina en 0 EMITIDA / 1 RECHAZADA"]
+    end
+
+    subgraph NOTI["Notificacion :8086"]
+        N1["Consume pedido.confirmado"]
+        N2["Persiste aviso ENVIADO"]
+    end
+
+    MQ[("RabbitMQ<br/>exchange techretail.eventos<br/>cola techretail.notificaciones")]
+    DBE[("db_esb<br/>auditoria_logs")]
+
+    C1 --> C2 --> G1 --> G2 --> G3 --> P1 --> P2 --> P3 --> P4
+    G2 -.-> DBE
+    P4 -->|"si"| I1 --> PA1 --> P6
+    P4 -->|"no"| P5 --> C3
+    P6 -->|"no"| P7 --> I2 --> C3
+    P6 -->|"si"| P8 --> I2 --> F1 --> F2 --> P9
+    P9 -->|"no"| P10 --> C3
+    P9 -->|"si"| P11 --> P12 --> MQ --> N1 --> N2
+    P11 --> C3
+    I1 -.-> I3
+
+    classDef ok fill:#d4edda,stroke:#28a745,color:#155724;
+    classDef bad fill:#f8d7da,stroke:#dc3545,color:#721c24;
+    classDef warn fill:#fff3cd,stroke:#ffc107,color:#856404;
+    class P11,N2 ok;
+    class P5,P7,P10 bad;
+    class I3 warn;

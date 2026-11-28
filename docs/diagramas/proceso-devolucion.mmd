@@ -1,0 +1,36 @@
+flowchart TD
+    subgraph CLIENTE["Cliente / ADMIN / EMPLEADO"]
+        D1["POST /api/pedidos/{id}/devolucion<br/>motivo opcional"]
+    end
+
+    subgraph BUS["BUS / Gateway :8090"]
+        D2["Valida JWT y rol"]
+        D3["Audita la operacion"]
+        D4["Enruta a Pedido"]
+    end
+
+    subgraph PEDIDO["Pedido :8083"]
+        D5["Busca el pedido y valida propiedad<br/>si el token es CLIENTE"]
+        D6{"Estado FACTURADO?"}
+        D7["409: solo un pedido FACTURADO admite devolucion"]
+        D8["Marca DEVUELTO y guarda el motivo"]
+        D9["Responde 200 con el pedido DEVUELTO"]
+        D10["Repeticion: idempotente, sigue DEVUELTO"]
+    end
+
+    subgraph FUTURO["Fuera del alcance implementado (fase futura)"]
+        D11["Reembolso en Pago :8084"]
+        D12["Reposicion de stock en Inventario :8085"]
+    end
+
+    D1 --> D2 --> D3 --> D4 --> D5 --> D6
+    D6 -->|"no"| D7
+    D6 -->|"si"| D8 --> D9
+    D9 --> D10
+    D8 -.->|"fase futura"| D11
+    D8 -.->|"fase futura"| D12
+
+    classDef ok fill:#d4edda,stroke:#28a745,color:#155724;
+    classDef bad fill:#f8d7da,stroke:#dc3545,color:#721c24;
+    class D8,D9,D10 ok;
+    class D7 bad;

@@ -1,0 +1,3465 @@
+{
+  "info": {
+    "name": "TechRetail SOA - Final P7",
+    "description": "Coleccion final del proyecto TechRetail SOA (v2.1.0). Cubre los 10 microservicios a traves del BUS :8090, los tres roles (ADMIN, EMPLEADO, CLIENTE), la saga de compra (camino feliz, stock insuficiente, pago rechazado, rechazo SUNAT y devolucion), la fachada JSON-SOAP /api/facturacion/boletas, el SOAP directo /ws/facturacion, el registro UDDI, notificaciones, monitoreo y auditoria.\n\nOrden de ejecucion: 00 (salud) -> 01 (tokens) -> 02 (cliente) -> 03 (producto e inventario) -> 04 (compra feliz) -> 05..08 (compensaciones y devolucion) -> 09..12 (contratos y hardening). Las carpetas 00 y 01 deben correr primero: guardan tokens y validan que los 10 servicios esten UP.\n\nLa saga se ejecuta como ADMIN con idCliente explicito porque el usuario demo cliente@techretail.pe no tiene idCliente vinculado (D5 no expone un endpoint para asignarlo). CLIENTE queda cubierto con login y pruebas de propiedad/403. Para demostrar la saga como CLIENTE en P7B, ejecutar en db_autenticacion:\nUPDATE usuarios SET id_cliente = <idCliente> WHERE usuario = 'cliente@techretail.pe';\ny emitir un nuevo login.\n\nRequiere: .\\scripts\\start-all.ps1 -StartInfra (10 servicios UP) y Docker con PostgreSQL, RabbitMQ y Jaeger.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "609e3066-60f3-43ab-ad2b-a6338a5f907f"
+  },
+  "item": [
+    {
+      "name": "00 Sincronizacion, salud y Swagger",
+      "item": [
+        {
+          "name": "Gateway health publico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/actuator/health",
+            "description": "Health del BUS sin token. Debe estar UP antes de correr la coleccion."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway health publico - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Gateway health publico - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health autenticacion directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{autenticacionUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health autenticacion directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health autenticacion directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health cliente directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{clienteUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health cliente directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health cliente directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health producto directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productoUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health producto directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health producto directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health pedido directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{pedidoUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health pedido directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health pedido directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health pago directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{pagoUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health pago directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health pago directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health inventario directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{inventarioUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health inventario directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health inventario directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health notificacion directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{notificacionUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health notificacion directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health notificacion directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health facturacion-sunat directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{facturacionUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health facturacion-sunat directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health facturacion-sunat directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health monitoreo directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{monitoreoUrl}}/actuator/health",
+            "description": "Sondeo directo al actuator del microservicio, sin pasar por el BUS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Health monitoreo directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Health monitoreo directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: catalogo publico inicial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "description": "Descubrimiento UDDI publico. El seed debe tener los 10 servicios."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: catalogo publico inicial - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"UDDI: catalogo publico inicial - validacion de contrato\", function () {",
+                  "    const servicios = pm.response.json();",
+                  "    pm.expect(Array.isArray(servicios)).to.be.true;",
+                  "    pm.expect(servicios.length).to.be.at.least(10);",
+                  "    const producto = servicios.find(function (s) { return s.nombre === \"techretail-producto\"; });",
+                  "    pm.expect(producto).to.not.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Swagger directo: GET publico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productoUrl}}/v3/api-docs",
+            "description": "springdoc se abre solo por GET directo en el microservicio, no en el Gateway."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Swagger directo: GET publico - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Swagger directo: GET publico - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().openapi).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Swagger directo: POST bloqueado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{productoUrl}}/v3/api-docs",
+            "description": "La apertura de springdoc es exclusivamente GET; POST queda autenticado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Swagger directo: POST bloqueado - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Swagger directo: POST bloqueado - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Gateway no expone Swagger",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/v3/api-docs",
+            "description": "El borde no publica /v3/api-docs: el contrato OpenAPI vive en docs/zap."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Gateway no expone Swagger - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Gateway no expone Swagger - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Health de los 10 servicios y contrato springdoc."
+    },
+    {
+      "name": "01 Autenticacion y roles",
+      "item": [
+        {
+          "name": "Login ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"admin@techretail.pe\",\"password\":\"Admin123!\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Login del ADMIN de demostracion. Guarda adminToken."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login ADMIN - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Login ADMIN - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.rol).to.eql(\"ADMIN\");",
+                  "    pm.expect(json.tipo).to.eql(\"Bearer\");",
+                  "    pm.expect(json.token.length).to.be.above(0);",
+                  "    pm.collectionVariables.set(\"adminToken\", json.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login EMPLEADO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"empleado@techretail.pe\",\"password\":\"Empleado123!\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Login del EMPLEADO de demostracion. Guarda empleadoToken."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login EMPLEADO - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Login EMPLEADO - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.rol).to.eql(\"EMPLEADO\");",
+                  "    pm.collectionVariables.set(\"empleadoToken\", json.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login CLIENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"cliente@techretail.pe\",\"password\":\"Cliente123!\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Login del CLIENTE de demostracion. Guarda clienteToken. En P7B se puede vincular idCliente por SQL para demostrar la saga como cliente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login CLIENTE - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Login CLIENTE - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.rol).to.eql(\"CLIENTE\");",
+                  "    pm.collectionVariables.set(\"clienteToken\", json.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con credenciales invalidas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"admin@techretail.pe\",\"password\":\"incorrecta\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login con credenciales invalidas - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Login con credenciales invalidas - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token: clientes 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/clientes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Sin token: clientes 401 - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Sin token: clientes 401 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE no puede listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/usuarios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE no puede listar usuarios - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE no puede listar usuarios - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN lista usuarios sin hash",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/usuarios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADMIN lista usuarios sin hash - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"ADMIN lista usuarios sin hash - validacion de contrato\", function () {",
+                  "    const usuarios = pm.response.json();",
+                  "    pm.expect(Array.isArray(usuarios)).to.be.true;",
+                  "    pm.expect(usuarios.length).to.be.at.least(3);",
+                  "    pm.expect(JSON.stringify(usuarios)).to.not.include(\"password\");",
+                  "    if (usuarios.length > 0) { pm.collectionVariables.set(\"idUsuarioDemo\", usuarios[0].idUsuario); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN: rol invalido devuelve 400",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/usuarios/{{idUsuarioDemo}}/rol",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"rol\":\"SUPER\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Valida el catalogo de roles sin modificar el usuario demo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADMIN: rol invalido devuelve 400 - responde HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"ADMIN: rol invalido devuelve 400 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE sin claim idCliente: pedidos 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos",
+            "description": "El usuario demo CLIENTE no tiene idCliente vinculado; D5 exige el claim para listar pedidos propios."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE sin claim idCliente: pedidos 403 - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE sin claim idCliente: pedidos 403 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token alterado devuelve 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}x"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Token alterado devuelve 401 - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Token alterado devuelve 401 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Tokens ADMIN/EMPLEADO/CLIENTE y matriz de acceso."
+    },
+    {
+      "name": "02 Clientes",
+      "item": [
+        {
+          "name": "Crear cliente como ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Cliente Postman P7\",\n  \"tipoDocumento\": \"DNI\",\n  \"numeroDocumento\": \"{{docCliente}}\",\n  \"email\": \"{{emailCliente}}\",\n  \"telefono\": \"+51987654321\",\n  \"direccion\": \"Av. Proyecto Final 742, Lima\",\n  \"ciudad\": \"Lima\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Alta de cliente como ADMIN con estado ACTIVO, captura de idCliente y verificacion de cabecera CORP en el Gateway (la reescritura de Location se comprueba en Crear producto como ADMIN)."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now().toString();",
+                  "const base = Number(ts.slice(-7));",
+                  "pm.collectionVariables.set(\"docCliente\", (10000000 + base).toString());",
+                  "pm.collectionVariables.set(\"docDuplicado\", (10000001 + base).toString());",
+                  "pm.collectionVariables.set(\"emailCliente\", \"cliente.\" + ts + \"@techretail.pe\");",
+                  "pm.collectionVariables.set(\"emailDuplicado\", \"duplicado.\" + ts + \"@techretail.pe\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Crear cliente como ADMIN - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Crear cliente como ADMIN - contrato y cabecera CORP\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.idCliente).to.be.a(\"number\");",
+                  "    pm.expect(json.estado).to.eql(\"ACTIVO\");",
+                  "    pm.expect(json.nombres).to.eql(\"Cliente Postman P7\");",
+                  "    pm.collectionVariables.set(\"idCliente\", json.idCliente);",
+                  "    pm.expect(pm.response.headers.get(\"Cross-Origin-Resource-Policy\")).to.eql(\"same-origin\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EMPLEADO consulta el cliente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{empleadoToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes/{{idCliente}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EMPLEADO consulta el cliente - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"EMPLEADO consulta el cliente - validacion de contrato\", function () {",
+                  "    pm.expect(Number(pm.response.json().idCliente)).to.eql(Number(pm.collectionVariables.get(\"idCliente\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE no puede ver un cliente ajeno",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes/{{idCliente}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE no puede ver un cliente ajeno - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE no puede ver un cliente ajeno - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Email duplicado devuelve 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Cliente Duplicado\",\n  \"tipoDocumento\": \"DNI\",\n  \"numeroDocumento\": \"{{docDuplicado}}\",\n  \"email\": \"{{emailCliente}}\",\n  \"ciudad\": \"Lima\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Email duplicado devuelve 409 - responde HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"Email duplicado devuelve 409 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente invalido devuelve 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"tipoDocumento\":\"DNI\",\"numeroDocumento\":\"99999999\",\"email\":\"sin.nombres@techretail.pe\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cliente invalido devuelve 400 - responde HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Cliente invalido devuelve 400 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADMIN actualiza el cliente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/clientes/{{idCliente}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Cliente Postman P7\",\n  \"tipoDocumento\": \"DNI\",\n  \"numeroDocumento\": \"{{docCliente}}\",\n  \"email\": \"{{emailCliente}}\",\n  \"telefono\": \"+51987654321\",\n  \"direccion\": \"Av. Proyecto Final 742, Lima\",\n  \"ciudad\": \"Lima\",\n  \"estado\": \"ACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADMIN actualiza el cliente - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"ADMIN actualiza el cliente - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"ACTIVO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "CRUD y propiedad por idCliente."
+    },
+    {
+      "name": "03 Producto e inventario",
+      "item": [
+        {
+          "name": "Categorias publicas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/productos/categorias"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Categorias publicas - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Categorias publicas - validacion de contrato\", function () {",
+                  "    const categorias = pm.response.json();",
+                  "    pm.expect(categorias.length).to.be.at.least(1);",
+                  "    pm.collectionVariables.set(\"idCategoria\", categorias[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear producto como ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreProducto}}\",\n  \"descripcion\": \"Producto de prueba P7\",\n  \"precio\": 118.00,\n  \"idCategoria\": {{idCategoria}},\n  \"stockReferencial\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creacion de producto y verificacion de Location reescrita por el Gateway."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreProducto\", \"Monitor Postman \" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Crear producto como ADMIN - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Crear producto como ADMIN - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.precio)).to.be.closeTo(118, 0.01);",
+                  "    pm.collectionVariables.set(\"idProducto\", json.id);",
+                  "    const base = pm.collectionVariables.get(\"baseUrl\");",
+                  "    const location = pm.response.headers.get(\"Location\");",
+                  "    pm.expect(location.startsWith(base)).to.be.true;",
+                  "    pm.expect(location).to.not.include(\":8082\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle publico del producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/productos/{{idProducto}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Detalle publico del producto - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Detalle publico del producto - validacion de contrato\", function () {",
+                  "    pm.expect(Number(pm.response.json().id)).to.eql(Number(pm.collectionVariables.get(\"idProducto\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catalogo publico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/productos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Catalogo publico - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Catalogo publico - validacion de contrato\", function () {",
+                  "    pm.expect(Array.isArray(pm.response.json())).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alta de inventario como EMPLEADO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{empleadoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"idProducto\":{{idProducto}},\"idTienda\":1,\"stock\":5,\"stockMinimo\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Alta de inventario como EMPLEADO - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Alta de inventario como EMPLEADO - validacion de contrato\", function () {",
+                  "    pm.expect(Number(pm.response.json().stock)).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulta de inventario como ADMIN",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario/{{idProducto}}/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Consulta de inventario como ADMIN - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Consulta de inventario como ADMIN - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.stock)).to.eql(5);",
+                  "    pm.expect(Number(json.stockReservado)).to.eql(0);",
+                  "    pm.expect(Number(json.stockDisponible)).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE no puede crear inventario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"idProducto\":{{idProducto}},\"idTienda\":1,\"stock\":1,\"stockMinimo\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE no puede crear inventario - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE no puede crear inventario - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Producto, stock y Location reescrita."
+    },
+    {
+      "name": "04 Saga: camino feliz",
+      "item": [
+        {
+          "name": "Compra feliz como ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCliente\": {{idCliente}},\n  \"items\": [{\"idProducto\": {{idProducto}}, \"idTienda\": 1, \"cantidad\": 1}],\n  \"metodoPago\": \"TARJETA\",\n  \"ruc\": \"20123456780\",\n  \"numeroTarjeta\": \"4111111111110000\",\n  \"marca\": \"VISA\",\n  \"cuotas\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Saga completa: cliente activo, producto, reserva, cobro 0000, confirmacion, factura SOAP y evento pedido.confirmado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compra feliz como ADMIN - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Compra feliz como ADMIN - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"FACTURADO\");",
+                  "    pm.expect(json.numeroFactura).to.match(/^F001-\\d{8}$/);",
+                  "    pm.expect(json.idPago).to.exist;",
+                  "    pm.expect(Number(json.total)).to.be.closeTo(118, 0.01);",
+                  "    pm.expect(Number(json.baseImponible)).to.be.closeTo(100, 0.01);",
+                  "    pm.expect(Number(json.igv)).to.be.closeTo(18, 0.01);",
+                  "    pm.collectionVariables.set(\"idPedido\", json.id);",
+                  "    pm.collectionVariables.set(\"idPago\", json.idPago);",
+                  "    pm.collectionVariables.set(\"numeroFactura\", json.numeroFactura);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar pedido facturado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedido}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Consultar pedido facturado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Consultar pedido facturado - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"FACTURADO\");",
+                  "    pm.expect(json.numeroFactura).to.eql(pm.collectionVariables.get(\"numeroFactura\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar pedidos como ADMIN",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listar pedidos como ADMIN - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Listar pedidos como ADMIN - validacion de contrato\", function () {",
+                  "    const pedidos = pm.response.json();",
+                  "    const id = Number(pm.collectionVariables.get(\"idPedido\"));",
+                  "    pm.expect(pedidos.some(function (p) { return p.id === id; })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar pago aprobado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pagos/{{idPago}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Consultar pago aprobado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Consultar pago aprobado - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"APROBADO\");",
+                  "    pm.expect(json.ultimos4).to.eql(\"0000\");",
+                  "    pm.expect(Number(json.monto)).to.be.closeTo(118, 0.01);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagos del pedido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pagos/pedido/{{idPedido}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pagos del pedido - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pagos del pedido - validacion de contrato\", function () {",
+                  "    const pagos = pm.response.json();",
+                  "    pm.expect(pagos.length).to.be.at.least(1);",
+                  "    pm.expect(pagos.some(function (p) { return p.estado === \"APROBADO\"; })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar notificacion asincrona",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/notificaciones",
+            "description": "RabbitMQ es asincrono: sondea hasta 10 s la notificacion pedido.confirmado del pedido."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Verificar notificacion asincrona - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const idPedido = Number(pm.collectionVariables.get(\"idPedido\"));",
+                  "let intentos = 0;",
+                  "function buscar() {",
+                  "    pm.sendRequest({",
+                  "        url: pm.collectionVariables.get(\"baseUrl\") + \"/api/notificaciones\",",
+                  "        method: \"GET\",",
+                  "        header: { \"Authorization\": \"Bearer \" + pm.collectionVariables.get(\"adminToken\") }",
+                  "    }, function (error, response) {",
+                  "        if (error) {",
+                  "            pm.test(\"Notificacion pedido.confirmado persistida\", function () { pm.expect.fail(String(error)); });",
+                  "            return;",
+                  "        }",
+                  "        const lista = response.json();",
+                  "        const hit = lista.find(function (n) { return n.idPedido === idPedido && n.tipoEvento === \"pedido.confirmado\"; });",
+                  "        if (hit) {",
+                  "            pm.collectionVariables.set(\"idNotificacion\", hit.id);",
+                  "            pm.test(\"Notificacion pedido.confirmado persistida\", function () {",
+                  "                pm.expect(hit.estado).to.eql(\"ENVIADO\");",
+                  "            });",
+                  "        } else if (++intentos < 10) {",
+                  "            setTimeout(buscar, 1000);",
+                  "        } else {",
+                  "            pm.test(\"Notificacion pedido.confirmado persistida\", function () {",
+                  "                pm.expect.fail(\"Sin notificacion tras 10 intentos\");",
+                  "            });",
+                  "        }",
+                  "    });",
+                  "}",
+                  "buscar();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Detalle de la notificacion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/notificaciones/{{idNotificacion}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Detalle de la notificacion - responde HTTP 200 y coincide el id\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const esperado = pm.collectionVariables.get(\"idNotificacion\");",
+                  "    if (esperado) {",
+                  "        pm.expect(Number(pm.response.json().id)).to.eql(Number(esperado));",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Compra completa hasta FACTURADO y notificacion asincrona."
+    },
+    {
+      "name": "05 Saga: stock insuficiente",
+      "item": [
+        {
+          "name": "Crear producto con stock unitario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreProductoStockBajo}}\",\n  \"descripcion\": \"Producto para escenarios de compensacion\",\n  \"precio\": 59.00,\n  \"idCategoria\": {{idCategoria}},\n  \"stockReferencial\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreProductoStockBajo\", \"Stock Bajo Postman \" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Crear producto con stock unitario - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set(\"idProductoStockBajo\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inventario unitario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"idProducto\":{{idProductoStockBajo}},\"idTienda\":1,\"stock\":1,\"stockMinimo\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Inventario unitario - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Inventario unitario - validacion de contrato\", function () {",
+                  "    pm.expect(Number(pm.response.json().stock)).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compra con stock insuficiente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCliente\": {{idCliente}},\n  \"items\": [{\"idProducto\": {{idProductoStockBajo}}, \"idTienda\": 1, \"cantidad\": 2}],\n  \"metodoPago\": \"TARJETA\",\n  \"numeroTarjeta\": \"4111111111110000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La reserva atomica falla y la saga responde 409 sin dejar stock reservado."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compra con stock insuficiente - responde HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"Compra con stock insuficiente - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(409);",
+                  "    pm.expect(pm.response.json().message).to.include(\"STOCK_INSUFICIENTE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock intacto tras rechazo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario/{{idProductoStockBajo}}/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Stock intacto tras rechazo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Stock intacto tras rechazo - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.stock)).to.eql(1);",
+                  "    pm.expect(Number(json.stockReservado)).to.eql(0);",
+                  "    pm.expect(Number(json.stockDisponible)).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Compensacion 409 STOCK_INSUFICIENTE."
+    },
+    {
+      "name": "06 Saga: pago rechazado",
+      "item": [
+        {
+          "name": "Compra con tarjeta rechazada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCliente\": {{idCliente}},\n  \"items\": [{\"idProducto\": {{idProductoStockBajo}}, \"idTienda\": 1, \"cantidad\": 1}],\n  \"metodoPago\": \"TARJETA\",\n  \"ruc\": \"20123456780\",\n  \"numeroTarjeta\": \"4111111111110001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tarjeta terminada en 0001: el simulador rechaza, la saga libera la reserva y deja el pedido en PAGO_RECHAZADO."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compra con tarjeta rechazada - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Compra con tarjeta rechazada - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"PAGO_RECHAZADO\");",
+                  "    pm.expect(json.idPago).to.exist;",
+                  "    pm.expect(json.motivoEstado).to.include(\"Pago rechazado\");",
+                  "    pm.collectionVariables.set(\"idPedidoRechazado\", json.id);",
+                  "    pm.collectionVariables.set(\"idPagoRechazado\", json.idPago);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pedido queda en PAGO_RECHAZADO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedidoRechazado}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pedido queda en PAGO_RECHAZADO - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pedido queda en PAGO_RECHAZADO - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"PAGO_RECHAZADO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reserva liberada tras pago rechazado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario/{{idProductoStockBajo}}/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reserva liberada tras pago rechazado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Reserva liberada tras pago rechazado - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.stock)).to.eql(1);",
+                  "    pm.expect(Number(json.stockReservado)).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pago persistido como RECHAZADO",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pagos/{{idPagoRechazado}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pago persistido como RECHAZADO - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pago persistido como RECHAZADO - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"RECHAZADO\");",
+                  "    pm.expect(json.ultimos4).to.eql(\"0001\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Devolucion invalida sobre pago rechazado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedidoRechazado}}/devolucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"motivo\":\"No aplica\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Solo un pedido FACTURADO admite devolucion."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devolucion invalida sobre pago rechazado - responde HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"Devolucion invalida sobre pago rechazado - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Compensacion de reserva y PAGO_RECHAZADO."
+    },
+    {
+      "name": "07 Saga: rechazo SUNAT",
+      "item": [
+        {
+          "name": "Compra con RUC rechazado por SUNAT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCliente\": {{idCliente}},\n  \"items\": [{\"idProducto\": {{idProductoStockBajo}}, \"idTienda\": 1, \"cantidad\": 1}],\n  \"metodoPago\": \"TARJETA\",\n  \"ruc\": \"20000000001\",\n  \"numeroTarjeta\": \"4111111111110000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "RUC terminado en 1: el mock SUNAT rechaza, el pago y el stock confirmado se conservan y el pedido queda FACTURACION_PENDIENTE."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Compra con RUC rechazado por SUNAT - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Compra con RUC rechazado por SUNAT - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"FACTURACION_PENDIENTE\");",
+                  "    pm.expect(json.motivoEstado).to.include(\"SUNAT\");",
+                  "    pm.collectionVariables.set(\"idPedidoSunat\", json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pedido queda en FACTURACION_PENDIENTE",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedidoSunat}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pedido queda en FACTURACION_PENDIENTE - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pedido queda en FACTURACION_PENDIENTE - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"FACTURACION_PENDIENTE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock confirmado pese al rechazo SUNAT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/inventario/{{idProductoStockBajo}}/1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Stock confirmado pese al rechazo SUNAT - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Stock confirmado pese al rechazo SUNAT - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.stock)).to.eql(0);",
+                  "    pm.expect(Number(json.stockReservado)).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pago aprobado se conserva",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pagos/pedido/{{idPedidoSunat}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pago aprobado se conserva - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pago aprobado se conserva - validacion de contrato\", function () {",
+                  "    const pagos = pm.response.json();",
+                  "    pm.expect(pagos.some(function (p) { return p.estado === \"APROBADO\"; })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Pago y stock conservados; FACTURACION_PENDIENTE."
+    },
+    {
+      "name": "08 Devolucion",
+      "item": [
+        {
+          "name": "CLIENTE no puede devolver un pedido ajeno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedido}}/devolucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"motivo\":\"Intento sin claim\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE no puede devolver un pedido ajeno - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE no puede devolver un pedido ajeno - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Devolucion de pedido facturado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedido}}/devolucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"motivo\":\"Devolucion de prueba P7\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devolucion de pedido facturado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Devolucion de pedido facturado - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"DEVUELTO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Devolucion idempotente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedido}}/devolucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"motivo\":\"Repeticion idempotente\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Devolucion idempotente - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Devolucion idempotente - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"DEVUELTO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pedido devuelto consultable",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/pedidos/{{idPedido}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Pedido devuelto consultable - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Pedido devuelto consultable - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"DEVUELTO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "FACTURADO -> DEVUELTO idempotente."
+    },
+    {
+      "name": "09 Facturacion JSON y SOAP",
+      "item": [
+        {
+          "name": "Fachada JSON-SOAP como EMPLEADO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{empleadoToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/facturacion/boletas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ruc\":\"20123456780\",\"monto\":350.50,\"descripcion\":\"Monitor 27 pulgadas\",\"idPedido\":{{idPedido}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "El Gateway traduce JSON a SOAP 1.1, invoca /ws/facturacion con X-Service-Key y devuelve JSON."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Fachada JSON-SOAP como EMPLEADO - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Fachada JSON-SOAP como EMPLEADO - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"EMITIDA\");",
+                  "    pm.expect(json.numeroFactura).to.match(/^F001-\\d{8}$/);",
+                  "    pm.expect(json.ruc).to.eql(\"20123456780\");",
+                  "    pm.expect(Number(json.monto)).to.be.closeTo(350.50, 0.01);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fachada con RUC rechazado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/facturacion/boletas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ruc\":\"20000000001\",\"monto\":99.90,\"descripcion\":\"Boleta rechazada\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Fachada con RUC rechazado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Fachada con RUC rechazado - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"RECHAZADA\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CLIENTE no accede a la fachada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/facturacion/boletas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ruc\":\"20123456780\",\"monto\":10.00,\"descripcion\":\"Sin permiso\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CLIENTE no accede a la fachada - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"CLIENTE no accede a la fachada - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fachada valida el RUC",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/facturacion/boletas",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ruc\":\"123\",\"monto\":10.00,\"descripcion\":\"RUC invalido\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Fachada valida el RUC - responde HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"Fachada valida el RUC - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SOAP directo como ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=UTF-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/ws/facturacion",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:fac=\"http://techretail.com/facturacion\">\n  <soapenv:Body>\n    <fac:FacturaRequest>\n      <fac:ruc>20123456780</fac:ruc>\n      <fac:monto>99.90</fac:monto>\n      <fac:descripcion>Pedido Postman P7</fac:descripcion>\n      <fac:idPedido>9001</fac:idPedido>\n    </fac:FacturaRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "description": "Pass-through SOAP 1.1 por el Gateway; el WSDL no es publico."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SOAP directo como ADMIN - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"SOAP directo como ADMIN - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.text()).to.include(\"F001-\");",
+                  "    pm.expect(pm.response.text()).to.include(\"EMITIDA\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SOAP directo sin token devuelve 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=UTF-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "url": "{{gatewayUrl}}/ws/facturacion",
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:fac=\"http://techretail.com/facturacion\">\n  <soapenv:Body>\n    <fac:FacturaRequest>\n      <fac:ruc>20123456780</fac:ruc>\n      <fac:monto>99.90</fac:monto>\n      <fac:descripcion>Pedido Postman P7</fac:descripcion>\n      <fac:idPedido>9001</fac:idPedido>\n    </fac:FacturaRequest>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SOAP directo sin token devuelve 401 - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"SOAP directo sin token devuelve 401 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.text()).to.include(\"401\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WSDL por parametro ?wsdl",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/ws/facturacion?wsdl"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"WSDL por parametro ?wsdl - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"WSDL por parametro ?wsdl - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.text()).to.include(\"FacturaRequest\");",
+                  "    pm.expect(pm.response.text()).to.include(\"FacturaResponse\");",
+                  "    pm.expect(pm.response.text()).to.include(\"http://techretail.com/facturacion\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WSDL no es publico",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/ws/facturacion?wsdl"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"WSDL no es publico - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Fachada, SOAP directo y WSDL."
+    },
+    {
+      "name": "10 Registro UDDI",
+      "item": [
+        {
+          "name": "UDDI: listar servicios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/registro/servicios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: listar servicios - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"UDDI: listar servicios - validacion de contrato\", function () {",
+                  "    const servicios = pm.response.json();",
+                  "    pm.expect(servicios.length).to.be.at.least(10);",
+                  "    const gw = servicios.find(function (s) { return s.nombre === \"techretail-gateway\"; });",
+                  "    pm.expect(gw).to.not.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: consultar facturacion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/registro/servicios/techretail-facturacion-sunat"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: consultar facturacion - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"UDDI: consultar facturacion - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.protocolo).to.eql(\"SOAP\");",
+                  "    pm.expect(json.wsdl).to.include(\"?wsdl\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: servicio inexistente 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/registro/servicios/techretail-no-existe"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: servicio inexistente 404 - responde HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"UDDI: servicio inexistente 404 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: publicar como ADMIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioNuevo}}\",\n  \"url\": \"http://localhost:8095\",\n  \"descripcion\": \"Analitica de ventas\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreServicioNuevo\", \"techretail-analitica-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: publicar como ADMIN - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"UDDI: publicar como ADMIN - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.estado).to.eql(\"ACTIVO\");",
+                  "    pm.collectionVariables.set(\"idServicioNuevo\", json.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: duplicado devuelve 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioNuevo}}\",\n  \"url\": \"http://localhost:8096\",\n  \"descripcion\": \"Duplicado\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: duplicado devuelve 409 - responde HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"UDDI: duplicado devuelve 409 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: URL invalida devuelve 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioInvalido}}\",\n  \"url\": \"ftp://localhost:8097\",\n  \"descripcion\": \"URL invalida\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreServicioInvalido\", \"techretail-invalido-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: URL invalida devuelve 400 - responde HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"UDDI: URL invalida devuelve 400 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: CLIENTE no publica",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioCliente}}\",\n  \"url\": \"http://localhost:8098\",\n  \"descripcion\": \"Sin permiso\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreServicioCliente\", \"techretail-cliente-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: CLIENTE no publica - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"UDDI: CLIENTE no publica - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: sin token devuelve 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioAnonimo}}\",\n  \"url\": \"http://localhost:8098\",\n  \"descripcion\": \"Sin token\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreServicioAnonimo\", \"techretail-anonimo-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: sin token devuelve 401 - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"UDDI: sin token devuelve 401 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: publicar con X-Service-Key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Service-Key",
+                "value": "{{serviceKey}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioKey}}\",\n  \"url\": \"http://localhost:8099\",\n  \"descripcion\": \"Servicio interno\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Seguridad dual: X-Service-Key autentica como ROLE_SERVICIO sin JWT de persona."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"nombreServicioKey\", \"techretail-servicio-\" + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: publicar con X-Service-Key - responde HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"UDDI: publicar con X-Service-Key - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().nombre).to.eql(pm.collectionVariables.get(\"nombreServicioKey\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: actualizar estado a INACTIVO",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios/{{nombreServicioNuevo}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{nombreServicioNuevo}}\",\n  \"url\": \"http://localhost:8095\",\n  \"descripcion\": \"Analitica de ventas\",\n  \"protocolo\": \"REST\",\n  \"formato\": \"JSON\",\n  \"version\": \"1.0\",\n  \"estado\": \"INACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: actualizar estado a INACTIVO - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"UDDI: actualizar estado a INACTIVO - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"INACTIVO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "UDDI: estado actualizado visible",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/registro/servicios/{{nombreServicioNuevo}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"UDDI: estado actualizado visible - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"UDDI: estado actualizado visible - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().estado).to.eql(\"INACTIVO\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "find publico, publish ADMIN/X-Service-Key y validaciones."
+    },
+    {
+      "name": "11 Monitoreo y auditoria",
+      "item": [
+        {
+          "name": "Monitoreo: estado de servicios",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{empleadoToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/monitoreo/estado"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Monitoreo: estado de servicios - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Monitoreo: estado de servicios - validacion de contrato\", function () {",
+                  "    const filas = pm.response.json();",
+                  "    pm.expect(filas.length).to.be.at.least(9);",
+                  "    const gw = filas.find(function (f) { return f.servicio === \"techretail-gateway\"; });",
+                  "    pm.expect(gw).to.not.be.undefined;",
+                  "    pm.expect(gw.estado).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Monitoreo: historial acotado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/monitoreo/historial?limite=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Monitoreo: historial acotado - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Monitoreo: historial acotado - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().length).to.be.at.most(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Monitoreo: CLIENTE recibe 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/monitoreo/estado"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Monitoreo: CLIENTE recibe 403 - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Monitoreo: CLIENTE recibe 403 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auditoria: transacciones recientes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auditoria?limite=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Auditoria: transacciones recientes - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Auditoria: transacciones recientes - validacion de contrato\", function () {",
+                  "    pm.expect(Array.isArray(pm.response.json())).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auditoria: resumen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{empleadoToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auditoria/resumen"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Auditoria: resumen - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Auditoria: resumen - validacion de contrato\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Number(json.total)).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Auditoria: CLIENTE recibe 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{clienteToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auditoria"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Auditoria: CLIENTE recibe 403 - responde HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"Auditoria: CLIENTE recibe 403 - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Sondeo de salud y trazabilidad del BUS."
+    },
+    {
+      "name": "12 Hardening",
+      "item": [
+        {
+          "name": "CORP en lectura publica del Gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/productos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CORP en lectura publica del Gateway - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"CORP en lectura publica del Gateway - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Cross-Origin-Resource-Policy\")).to.eql(\"same-origin\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CORP en auditoria autenticada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/auditoria?limite=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CORP en auditoria autenticada - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"CORP en auditoria autenticada - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Cross-Origin-Resource-Policy\")).to.eql(\"same-origin\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CORP en producto directo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productoUrl}}/api/productos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CORP en producto directo - responde HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"CORP en producto directo - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Cross-Origin-Resource-Policy\")).to.eql(\"same-origin\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producto directo: escritura sin token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{productoUrl}}/api/productos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nombre\":\"Sin token\",\"precio\":1.00,\"idCategoria\":1,\"stockReferencial\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Producto directo: escritura sin token - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Producto directo: escritura sin token - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "    pm.expect(pm.response.headers.get(\"Cross-Origin-Resource-Policy\")).to.eql(\"same-origin\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token invalido en ruta publica es fail-closed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer token-invalido"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/registro/servicios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Token invalido en ruta publica es fail-closed - responde HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"Token invalido en ruta publica es fail-closed - validacion de contrato\", function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "CORP, Location, Swagger no expuesto y fail-closed."
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "autenticacionUrl",
+      "value": "http://localhost:8088",
+      "type": "string"
+    },
+    {
+      "key": "clienteUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "productoUrl",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "pedidoUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "pagoUrl",
+      "value": "http://localhost:8084",
+      "type": "string"
+    },
+    {
+      "key": "inventarioUrl",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "notificacionUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "facturacionUrl",
+      "value": "http://localhost:8087",
+      "type": "string"
+    },
+    {
+      "key": "monitoreoUrl",
+      "value": "http://localhost:8089",
+      "type": "string"
+    },
+    {
+      "key": "serviceKey",
+      "value": "techretail-internal-dev-key",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "empleadoToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idUsuarioDemo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "docCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "docDuplicado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "emailCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "emailDuplicado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idCategoria",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreProducto",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idProducto",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreProductoStockBajo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idProductoStockBajo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPedido",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPago",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "numeroFactura",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idNotificacion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPedidoRechazado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPagoRechazado",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idPedidoSunat",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreServicioNuevo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idServicioNuevo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreServicioInvalido",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreServicioCliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreServicioAnonimo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nombreServicioKey",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

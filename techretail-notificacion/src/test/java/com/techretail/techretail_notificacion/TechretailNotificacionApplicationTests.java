@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.amqp.autoconfigure.RabbitProperties;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.ActiveProfiles;
@@ -15,8 +16,25 @@ class TechretailNotificacionApplicationTests {
 	@Autowired
 	private Environment environment;
 
+	@Autowired
+	private RabbitProperties rabbitProperties;
+
 	@Test
 	void contextLoads() {
+	}
+
+	@Test
+	void elAutoStartupDeListenersEstaApagadoEnPruebas() {
+		assertThat(environment.getProperty("spring.rabbitmq.listener.simple.auto-startup")).isEqualTo("false");
+		assertThat(rabbitProperties.getListener().getSimple().isAutoStartup()).isFalse();
+	}
+
+	@Test
+	void losListenersRechazanSinReencolarConReintentosAcotadosHaciaDlq() {
+		var simple = rabbitProperties.getListener().getSimple();
+		assertThat(simple.getDefaultRequeueRejected()).isFalse();
+		assertThat(simple.getRetry().isEnabled()).isTrue();
+		assertThat(simple.getRetry().getMaxRetries()).isEqualTo(2L);
 	}
 
 	/**

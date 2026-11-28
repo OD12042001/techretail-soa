@@ -212,6 +212,23 @@ class ProductoControllerTests {
     }
 
     @Test
+    void crearConCaracterNuloEnElNombreDevuelve400() throws Exception {
+        String json = """
+                {"nombre":"Mouse\\u0000Gamer","descripcion":"Equipo","precio":89.90,"idCategoria":%d,
+                 "stockReferencial":1}
+                """.formatted(idAudio);
+
+        mockMvc.perform(post("/api/productos")
+                .header(HttpHeaders.AUTHORIZATION, admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM productos", Integer.class)).isZero();
+    }
+
+    @Test
     void crearConCategoriaInexistenteDevuelve404() throws Exception {
         mockMvc.perform(post("/api/productos")
                 .header(HttpHeaders.AUTHORIZATION, admin())

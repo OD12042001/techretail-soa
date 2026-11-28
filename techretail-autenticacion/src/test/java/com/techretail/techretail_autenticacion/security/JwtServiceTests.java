@@ -64,6 +64,19 @@ class JwtServiceTests {
         assertThat(Rol.desde("role_admin")).contains(Rol.ADMIN);
     }
 
+    @Test
+    void emiteElClaimIdClienteSoloCuandoExiste() {
+        JwtService servicio = new JwtService(propiedades(SECRETO, 60));
+
+        String conCliente = servicio.emitir("maria.fernandez@email.com", Rol.CLIENTE, 8L, 42L);
+        String sinCliente = servicio.emitir("admin@techretail.pe", Rol.ADMIN, 1L);
+
+        assertThat(servicio.validar(conCliente))
+                .hasValueSatisfying(validado -> assertThat(validado.idCliente()).isEqualTo(42L));
+        assertThat(servicio.validar(sinCliente))
+                .hasValueSatisfying(validado -> assertThat(validado.idCliente()).isNull());
+    }
+
     private static JwtProperties propiedades(String secreto, long minutos) {
         JwtProperties propiedades = new JwtProperties();
         propiedades.setSecret(secreto);

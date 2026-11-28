@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.header.writers.CrossOriginResourcePolicyHeaderWriter.CrossOriginResourcePolicy;
 
 /**
  * Seguridad en profundidad (alineada con el gateway, Avance2 8.3): el catalogo
@@ -29,12 +30,15 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .headers(cabeceras -> cabeceras.frameOptions(marco -> marco.deny()))
+                .headers(cabeceras -> cabeceras
+                        .frameOptions(marco -> marco.deny())
+                        .crossOriginResourcePolicy(corp -> corp.policy(CrossOriginResourcePolicy.SAME_ORIGIN)))
                 .authorizeHttpRequests(autorizacion -> autorizacion
                         // El error dispatch interno (sendError -> /error) no atraviesa el
                         // filtro JWT; sin esta excepcion un 400/404 real se respondia como 401.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/**").permitAll()
                         .requestMatchers("/api/productos/**").hasRole(Rol.ADMIN.name())
                         .anyRequest().authenticated())
