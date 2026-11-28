@@ -9,7 +9,7 @@
 **Carrera:** Ingeniería de Sistemas e Informática
 **Docente:** Calderón Chuquillanqui, Anthony Vidal
 **Equipo:** Grupo 1
-**Integrante:** [COMPLETAR: Apellidos, Nombres]
+**Integrante:** Victor Manuel Mori Gomez
 **Fecha de entrega:** 25 de noviembre de 2026
 
 ---

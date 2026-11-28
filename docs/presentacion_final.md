@@ -52,7 +52,7 @@ style: |
 
 - **Curso:** Arquitectura Orientada al Servicio (`100000SI84`) — 2026 Ciclo 2
 - **Docente:** Calderón Chuquillanqui, Anthony Vidal
-- **Equipo:** Grupo 1 — *[COMPLETAR: Apellidos, Nombres]*
+- **Equipo:** Grupo 1 — *Victor Manuel Mori Gomez*
 - **Stack real:** Java 21 · Spring Boot 4.1.1 · Spring Cloud 2025.1.3 · PostgreSQL 16 · RabbitMQ · Spring-WS · Jaeger
 - **Hitos verificados:** **10/10** servicios activos · **321** tests unitarios/integración · **179** aserciones Newman · **0** alertas ZAP
 
